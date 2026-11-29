@@ -7,7 +7,6 @@
     "50m Retten/Flossen", "50m Flosse", "50m Hindernis", "50m k. Schwimmen",
     "50m Freistil", "25m Freistil", "25m Brust", "25m Rücken ohne Arme", "25m Puppe",
   ];
-  const ignored = ["4-Kampf (ohne HLW)", "LSC Change"];
   const maxAge = 100;
   const germanFederationValues = new Set(["GER", "DE", "DEU", "DEUTSCHLAND"]);
   const fields = ["Name", "Gender", "AK", "Age", "OG", "BZ", "LV", "BV", "PLACE", "3-Kampf",
@@ -16,6 +15,7 @@
   const idFor = index => "D" + String(index + 1).padStart(3, "0");
   const clean = value => String(value ?? "").normalize("NFC").trim().replace(/\s+/gu, " ");
   const heading = value => clean(value).toLowerCase().replace(/[\s.()/-]/gu, "");
+  const ignoredHeadings = new Set(["4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change"].map(heading));
   const countryName = value => clean(value).toUpperCase() === "GER" ? "Deutschland" : clean(value);
 
   function organizationIdentity(kind, name, federation, regions) {
@@ -33,11 +33,11 @@
   }
 
   function columns(top, bottom) {
-    const labels = new Map([...fields, ...ignored].map(name => [heading(name), name]));
+    const labels = new Map(fields.map(name => [heading(name), name]));
     const names = new Map(disciplines.map((name, index) => [heading(name), idFor(index)]));
     names.set(heading("25m Rü. ohne Arme"), "D016");
     const headers = Array.from(bottom, heading);
-    const singles = new Map(), groups = new Map(), used = new Set(), checked = new Set();
+    const singles = new Map(), groups = new Map(), checked = new Set(), ignored = new Set();
     for (let i = 0; i < headers.length;) {
       if (block.every((key, offset) => key === headers[i + offset])) {
         const ids = new Set(top.slice(i, i + 5).filter(value => clean(value)).map(value => names.get(heading(value))));
@@ -46,19 +46,17 @@
           throw new Error(`Disziplinüberschrift über Spalten ${i + 1}–${i + 5} prüfen.`);
         }
         groups.set(id, i);
-        for (let offset = 0; offset < 5; offset++) {
-          used.add(i + offset);
-          checked.add(i + offset);
-        }
+        for (let offset = 0; offset < 5; offset++) checked.add(i + offset);
         i += 5;
         continue;
       }
-      if (headers[i]) {
+      if (ignoredHeadings.has(headers[i])) {
+        ignored.add(i);
+      } else if (headers[i]) {
         const label = labels.get(headers[i]);
         if (!label || singles.has(label)) throw new Error(`Unbekannte oder doppelte Überschrift in Spalte ${i + 1}.`);
         singles.set(label, i);
-        used.add(i);
-        if (!ignored.includes(label)) checked.add(i);
+        checked.add(i);
       }
       i++;
     }
@@ -66,7 +64,7 @@
     if (missing.length || groups.size !== disciplines.length) {
       throw new Error(`Kopfzeilen prüfen. Fehlende Felder: ${missing.join(", ") || "keine"}. Disziplinblöcke: ${groups.size}/17.`);
     }
-    return { singles, groups, used, checked };
+    return { singles, groups, checked, ignored };
   }
 
   function readSheet(sheet, xlsx) {
@@ -97,7 +95,7 @@
     const schema = columns(rows[index - 1][1], rows[index][1]);
     const events = new Map(), spelling = new Map();
     for (const [row, cells] of rows.slice(index + 1)) {
-      if (!cells.some(value => clean(value))) continue;
+      if (!cells.some((value, column) => !schema.ignored.has(column) && clean(value))) continue;
       const name = clean(cells[schema.singles.get("Wettkampf")]);
       if (!name || name.startsWith("#")) throw new Error(`Zeile ${row}: Wettkampf fehlt oder enthält einen Excel-Fehler.`);
       const key = name.toLowerCase();
@@ -205,7 +203,7 @@
   }
 
   async function parseRow(cells, schema, date1904, regions, stableId) {
-    if (cells.some((value, index) => clean(value) && !schema.used.has(index))) {
+    if (cells.some((value, index) => clean(value) && !schema.checked.has(index) && !schema.ignored.has(index))) {
       throw new Error("Daten in Spalte ohne Überschrift.");
     }
     if ([...schema.checked].some(index => clean(cells[index]).startsWith("#"))) {

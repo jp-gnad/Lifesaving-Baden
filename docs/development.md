@@ -107,6 +107,8 @@ Nach Start des lokalen HTTP-Servers:
 - `tests/admin_accounts.browser.html`: Kontenverwaltung, verschiedene Bildschirmbreiten.
   `?many=1` ergänzt 123 Konten für Nachladen und die ausdrückliche vollständige Suche.
 - `tests/account_links.browser.html`: eigene Personenverknüpfung.
+- `tests/admin_accounts.browser.html?archive=1`: Archivsuche in Admin-Konten mit
+  freiem und belegtem Treffer sowie einer vorhandenen Club-Personenzuordnung.
 - `tests/account_checklist.browser.html`: Profilfortschritt, Kontozähler und Hinweise im Einstellungsmenü mit lokalen Profilständen bei Desktop, 390 und 320 px; kurze/lange Namen und konstante Headerhöhe bei abgeschlossener Einrichtung.
 - `tests/worktime.browser.html`: Arbeitszeiten.
 - `tests/club_teams.browser.html`: Club-Events, Erstellung und Mannschaftsbearbeitung mit lokalen Daten; Desktop, 390 und 320 px. Der bestehende Fixture-Pfad bleibt erhalten.

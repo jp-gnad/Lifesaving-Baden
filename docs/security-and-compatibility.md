@@ -55,6 +55,15 @@ Geburtsjahr. Ein optionales Konto-`birthDate` wird nur als ISO-Text ausgewertet;
 Ohne Verknüpfung ergeben solche Werte wie im Browserprofil kein Geburtsjahr.
 Die korrigierten Regeln müssen veröffentlicht werden; eine Datenmigration ist nicht nötig.
 
+Verifizierte Admins können in Admin-Konten einen Archivathleten auswählen.
+Konto und Reservierung in `statsAthleteAccountLinks` werden atomar verknüpft.
+Mitglieder können ihre eigene Archiv-Verknüpfung aufheben. Bei der Kontolöschung
+werden beide Arten von Reservierungen freigegeben. Das Archiv und seine Suche
+bleiben ausschließlich für Admins lesbar. Die bisherige Club-Personenzuordnung
+bleibt beim Verknüpfen und Aufheben einer Archiv-Verknüpfung erhalten.
+Vor der Freigabe der neuen Kontensuche müssen Regeln und der Suchindex für
+`statsAthletes` veröffentlicht sein.
+
 Eine letzte Clubverantwortung darf nur bei begonnener Kontolöschung entfallen.
 Der unveränderliche Kontomarker `accountDeletionStartedAt` entzieht die bisherigen
 Rollenrechte und ist kein austauschbarer Austrittsparameter. Danach erlauben die

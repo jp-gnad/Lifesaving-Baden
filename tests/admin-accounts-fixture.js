@@ -33,6 +33,16 @@
     records.set(path, result);
   }
   const options = new URLSearchParams(window.parent.location.search);
+  if (options.has("archive")) {
+    const athlete = (number, data) => records.set(`statsAthletes/A${number.repeat(32)}`, data);
+    athlete("1", { firstName: "Anna", lastName: "Archiv", birthYear: 1991, gender: "w", discriminator: null });
+    athlete("2", { firstName: "Anna", lastName: "Archiv", birthYear: 1991, gender: "w", discriminator: 2 });
+    athlete("3", { firstName: "Bea", lastName: "Archiv", birthYear: 2001, gender: "w", discriminator: null });
+    records.get("users/linked").archiveAthleteId = "A" + "2".repeat(32);
+    records.set("statsAthleteAccountLinks/A" + "2".repeat(32), { uid: "linked" });
+    window.fixtureRecord = path => structuredClone(records.get(path));
+    window.confirm = () => true;
+  }
   if (options.has("new")) {
     records.get("users/member").adminReviewPending = true;
     records.get("users/ready").adminReviewPending = true;
@@ -50,18 +60,18 @@
     records.set("users/z-request", { role: "standard", personLinkRequest: { status: "requested" }, firstName: "Rita", lastName: "Antrag" });
   }
   window.fixtureReads = [];
-  const collection = (name, prefix = "", maximum = Infinity, after = null, filters = []) => ({
+  const collection = (name, prefix = "", maximum = Infinity, after = null, filters = [], order = "searchName") => ({
     doc: (id) => ref(`${name}/${id}`),
-    orderBy: () => collection(name, prefix, maximum, after, filters),
-    startAt: (value) => collection(name, value, maximum, after, filters),
-    endAt: () => collection(name, prefix, maximum, after, filters),
-    startAfter: (value) => collection(name, prefix, maximum, value, filters),
-    where: (field, op, value) => collection(name, prefix, maximum, after, [...filters, { field, op, value }]),
-    limit: (value) => collection(name, prefix, value, after, filters),
+    orderBy: (field) => collection(name, prefix, maximum, after, filters, field),
+    startAt: (value) => collection(name, value, maximum, after, filters, order),
+    endAt: () => collection(name, prefix, maximum, after, filters, order),
+    startAfter: (value) => collection(name, prefix, maximum, value, filters, order),
+    where: (field, op, value) => collection(name, prefix, maximum, after, [...filters, { field, op, value }], order),
+    limit: (value) => collection(name, prefix, value, after, filters, order),
     get: async () => {
       window.fixtureReads.push({ name, maximum, filters });
       const docs = [...records.keys()].filter((path) => path.startsWith(`${name}/`) && path.split("/").length === 2
-        && (!prefix || records.get(path).searchName.startsWith(prefix)) && (!after || path.split("/").pop() > after.id)
+        && (!prefix || records.get(path)[order]?.startsWith(prefix)) && (!after || path.split("/").pop() > after.id)
         && filters.every(({ field, op, value }) => {
           const actual = field === "__name__" ? path.split("/").pop()
             : field.split(".").reduce((parent, key) => parent?.[key], records.get(path));
@@ -107,7 +117,7 @@
     return fetchLocal(url, request);
   };
   document.body.dataset.page = "admin-preview";
-  const response = await fetch("assets/js/auth.js?v=20261124-name-preview-v1");
+  const response = await fetch("assets/js/auth.js?v=20261129-archivlink-v1");
   const script = document.createElement("script");
   window.fixtureProfile = records.get(`users/${auth.currentUser.uid}`);
   const initialize = settingsPreview

@@ -15,7 +15,7 @@ from zipfile import BadZipFile
 import openpyxl
 from openpyxl.utils.datetime import WINDOWS_EPOCH
 
-from lib.statistics_excel import DISCIPLINES, HLW_ID, IGNORED_COLUMNS, clean, columns, documents, heading
+from lib.statistics_excel import DISCIPLINES, HLW_ID, clean, columns, documents, heading
 
 
 def choose(names, label, requested=None):
@@ -122,19 +122,19 @@ def table(rows):
     previous = []
     for n, row in enumerate(rows, 1):
         if any(heading(v) == "name" for v in row) and any(heading(v) == "gender" for v in row):
-            fields, blocks = columns(previous, row)
-            return fields, blocks, enumerate(rows, n+1)
+            fields, blocks, ignored = columns(previous, row)
+            return fields, blocks, ignored, enumerate(rows, n+1)
         previous = row
     raise ValueError("Die zwei Kopfzeilen mit Disziplinnamen und Spaltennamen fehlen.")
 
 
 def competition_names(rows):
-    fields, _, data = table(rows)
+    fields, _, ignored, data = table(rows)
     index = fields["Wettkampf"]
     names = Counter()
     spelling = {}
     for n, row in data:
-        if not any(clean(v) for v in row):
+        if not any(clean(v) for i, v in enumerate(row) if i not in ignored):
             continue
         name = clean(row[index]) if len(row) > index else ""
         if not name or name.startswith("#"):
@@ -147,9 +147,9 @@ def competition_names(rows):
 
 
 def prepare(rows, epoch, event):
-    fields, blocks, data = table(rows)
-    used = set(fields.values()).union(*(range(i, i+5) for i in blocks.values()))
-    checked = used - {fields[name] for name in IGNORED_COLUMNS if name in fields}
+    fields, blocks, ignored, data = table(rows)
+    checked = set(fields.values()).union(*(range(i, i+5) for i in blocks.values()))
+    used = checked | ignored
     width = max(used) + 1
     records = {}
     first_row = {}

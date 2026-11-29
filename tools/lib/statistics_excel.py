@@ -18,11 +18,8 @@ DISCIPLINES = (
 )
 HLW_ID = "D018"
 MAX_AGE = 100
-LEGACY_FOUR_EVENT_POINTS = "4-Kampf (ohne HLW)"
-LEGACY_LSC_CHANGE = "LSC Change"
-IGNORED_COLUMNS = frozenset({LEGACY_FOUR_EVENT_POINTS, LEGACY_LSC_CHANGE})
 FIELDS = ("Name", "Gender", "AK", "Age", "OG", "BZ", "LV", "BV", "PLACE", "3-Kampf",
-          LEGACY_FOUR_EVENT_POINTS, "LSC", LEGACY_LSC_CHANGE, "HLW", "Datum", "Wettkampf", "Bahn",
+          "LSC", "HLW", "Datum", "Wettkampf", "Bahn",
           "Rule", "Land", "Stadt", "St. Recht", "Lauf", "Wertung", "WK-Name")
 BLOCK = ["pl", "time", "points", "c", "st"]
 LV_NAMES = json.loads(Path(__file__).with_name("dlrg-landesverbaende.json").read_text(encoding="utf-8"))
@@ -67,10 +64,12 @@ def stable_id(prefix, *parts):
 
 def columns(top, bottom):
     labels = {heading(name): name for name in FIELDS}
+    ignored_headings = {heading(name) for name in ("4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change")}
     disciplines = {heading(name): f"D{i:03d}" for i, name in enumerate(DISCIPLINES, 1)}
     disciplines[heading("25m Rü. ohne Arme")] = "D016"
     bottom = [heading(value) for value in bottom]
     fields, blocks = {}, {}
+    ignored = set()
     i = 0
     while i < len(bottom):
         if bottom[i:i+5] == BLOCK:
@@ -83,16 +82,18 @@ def columns(top, bottom):
             blocks[key] = i
             i += 5
             continue
-        if bottom[i]:
+        if bottom[i] in ignored_headings:
+            ignored.add(i)
+        elif bottom[i]:
             field = labels.get(bottom[i])
             if field is None or field in fields:
                 raise ValueError(f"Unbekannte oder doppelte Überschrift in Spalte {i+1}.")
             fields[field] = i
         i += 1
-    missing = set(FIELDS) - fields.keys() - IGNORED_COLUMNS
+    missing = set(FIELDS) - fields.keys()
     if missing or len(blocks) != len(DISCIPLINES):
         raise ValueError(f"Kopfzeilen prüfen: fehlende Felder {sorted(missing)}, {len(blocks)}/17 Disziplinblöcke.")
-    return fields, blocks
+    return fields, blocks, ignored
 
 
 def number(value):
@@ -207,7 +208,7 @@ def round_number(value):
 
 
 def documents(values, fields, blocks, epoch):
-    row = {key: values[i] for key, i in fields.items() if key not in IGNORED_COLUMNS}
+    row = {key: values[i] for key, i in fields.items()}
     day = event_date(row["Datum"], epoch)
     year = birth_year(row["Age"], day.year)
     name = clean(row["Name"])

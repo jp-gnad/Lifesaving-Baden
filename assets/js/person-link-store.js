@@ -9,6 +9,10 @@
       && ["m", "w"].includes(person.gender) && typeof person.organization === "string" ? person : null;
   }
 
+  const archiveId = id => typeof id === "string" && /^A[a-f0-9]{32}$/.test(id);
+  const archiveAthleteId = data => archiveId(data?.archiveAthleteId) ? data.archiveAthleteId : null;
+  const hasAccountLink = data => Boolean(archiveAthleteId(data) || linkedPerson(data));
+
   function fail(code) { throw Object.assign(new Error(code), { code }); }
 
   function requestDetails(data = {}) {
@@ -36,7 +40,7 @@
       checkSession();
       if (!snapshot.exists) fail("person-link/account-missing");
       const data = snapshot.data() || {};
-      if (linkedPerson(data)) fail("person-link/account-already-linked");
+      if (hasAccountLink(data)) fail("person-link/account-already-linked");
       const { details, missing } = requestDetails(data);
       if (missing.length) fail("person-link/profile-incomplete");
       const pending = data.personLinkRequest?.status === "requested";
@@ -110,7 +114,53 @@
     return result;
   }
 
-  async function unlinkOwn(db, uid, fieldValue, checkSession = () => {}) {
+  function releaseArchive(transaction, db, id) {
+    transaction.delete(db.collection("statsAthleteAccountLinks").doc(id));
+  }
+
+  function archiveUnlinkFields(fieldValue) {
+    return { archiveAthleteId: fieldValue.delete(), personLinkIssue: fieldValue.delete(), updatedAt: fieldValue.serverTimestamp() };
+  }
+
+  async function commitArchive(db, uid, candidateId, fieldValue, checkSession = () => {}) {
+    if (candidateId !== null && !archiveId(candidateId)) fail("person-link/invalid-person");
+    const userRef = db.collection("users").doc(uid);
+    await db.runTransaction(async transaction => {
+      checkSession();
+      const account = await transaction.get(userRef);
+      if (!account.exists) fail("person-link/account-missing");
+      const data = account.data();
+      if (data.accountDeletionStartedAt) fail("clubs/account-deleting");
+      const previous = archiveAthleteId(data);
+      if (!candidateId) {
+        checkSession();
+        if (previous) {
+          releaseArchive(transaction, db, previous);
+          transaction.update(userRef, archiveUnlinkFields(fieldValue));
+        }
+        return;
+      }
+      const reservation = db.collection("statsAthleteAccountLinks").doc(candidateId);
+      const [source, occupied] = await Promise.all([
+        transaction.get(db.collection("statsAthletes").doc(candidateId)), transaction.get(reservation),
+      ]);
+      checkSession();
+      if (!source.exists) fail("person-link/person-missing");
+      if (occupied.exists && occupied.data().uid !== uid) fail("person-link/already-linked");
+      if (!occupied.exists) transaction.set(reservation, { uid });
+      if (previous && previous !== candidateId) releaseArchive(transaction, db, previous);
+      transaction.update(userRef, {
+        archiveAthleteId: candidateId,
+        ...(data.adminReviewPending === true ? { adminReviewPending: false } : {}),
+        ...(data.personLinkStatus === "requested" || data.personLinkStatus === "rejected" || data.personLinkRequest
+          ? { personLinkStatus: linkedPerson(data) ? "linked" : "open" } : {}),
+        personLinkRequest: fieldValue.delete(), personLinkIdentityHint: fieldValue.delete(),
+        personLinkIssue: fieldValue.delete(), updatedAt: fieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  async function unlinkOwn(db, uid, fieldValue, checkSession = () => {}, kind = "legacy") {
     const ref = db.collection("users").doc(uid);
     return db.runTransaction(async (transaction) => {
       checkSession();
@@ -118,6 +168,15 @@
       checkSession();
       if (!snapshot.exists) fail("person-link/account-missing");
       const data = { ...snapshot.data() };
+      if (kind === "archive") {
+        const archive = archiveAthleteId(data);
+        if (!archive) return data;
+        releaseArchive(transaction, db, archive);
+        transaction.update(ref, archiveUnlinkFields(fieldValue));
+        delete data.archiveAthleteId;
+        delete data.personLinkIssue;
+        return data;
+      }
       const person = linkedPerson(data);
       if (!person) return data;
       const cleared = ["personLink", "linkedPersonId", "personId", "personLinked", "personLinkRequest", "personLinkIdentityHint", "personLinkIssue"];
@@ -143,12 +202,14 @@
       if (clubs.data()?.clubIds?.length) fail("clubs/last-manager");
       const person = linkedPerson(snapshot.data());
       if (person) transaction.delete(db.collection("personAccountLinks").doc(person.id));
+      const archive = archiveAthleteId(snapshot.data());
+      if (archive) releaseArchive(transaction, db, archive);
       transaction.delete(ref);
       transaction.delete(db.collection("clubProfiles").doc(uid));
     });
   }
 
-  const api = { linkedPerson, requestDetails, request, commit, unlinkOwn, deleteAccount, syncClubProfile };
+  const api = { linkedPerson, archiveAthleteId, hasAccountLink, requestDetails, request, commit, commitArchive, unlinkOwn, deleteAccount, syncClubProfile };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.LifesavingPersonLinks = api;
 })(typeof window === "object" ? window : globalThis);

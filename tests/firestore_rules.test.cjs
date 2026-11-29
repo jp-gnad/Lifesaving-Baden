@@ -872,6 +872,81 @@ test("person reservations prevent duplicates and concurrent admins can only link
   await assertFails(sdk.updateDoc(sdk.doc(db, `users/${other}`), { personLink: { id: secondPersonId, ...directoryPerson }, personLinkStatus: "linked" }));
 });
 
+test("archive athlete links are admin assignments with atomic reservations and independent club identity", { skip: !enabled }, async () => {
+  await seedLinks();
+  const a = "A" + "a".repeat(32), b = "A" + "b".repeat(32), missing = "A" + "c".repeat(32);
+  const athlete = { firstName: "Anna", lastName: "Archiv", birthYear: 1991, gender: "w", discriminator: null };
+  await seed({ [`statsAthletes/${a}`]: athlete, [`statsAthletes/${b}`]: { ...athlete, discriminator: 2 },
+    "users/one": { role: "trainer" },
+    "clubs/archive-link-club": { status: "active", responsibilityVersion: 2, managerIds: ["one"] },
+    "users/stopping": { role: "standard", accountDeletionStartedAt: sdk.Timestamp.now() } });
+  const admin = dbFor("admin"), owner = dbFor("one");
+  const fields = { serverTimestamp: sdk.serverTimestamp, delete: sdk.deleteField };
+  const link = (db, uid, id) => personLinks.commitArchive(compatDb(db), uid, id, fields);
+  const user = (db, uid) => sdk.doc(db, `users/${uid}`);
+  const reserve = (db, id) => sdk.doc(db, `statsAthleteAccountLinks/${id}`);
+  const saved = async (db, uid) => (await sdk.getDoc(user(db, uid))).data();
+
+  await assertSucceeds(commitLink(admin, "one", personId));
+  const legacy = (await saved(owner, "one")).personLink;
+  const club = (await sdk.getDoc(sdk.doc(admin, "clubProfiles/one"))).data();
+  await assertFails(sdk.setDoc(user(dbFor("new-archive"), "new-archive"), { archiveAthleteId: a }));
+  await assertFails(sdk.updateDoc(user(owner, "one"), { archiveAthleteId: a }));
+  await assertFails(sdk.updateDoc(user(admin, "one"), { archiveAthleteId: a }));
+  await assertFails(sdk.setDoc(reserve(admin, a), { uid: "one" }));
+  await assertFails(link(dbFor("admin", { email_verified: false }), "one", a));
+  await assertFails(sdk.getDoc(sdk.doc(owner, `statsAthletes/${a}`)));
+  await assertFails(sdk.getDoc(reserve(owner, a)));
+  const search = db => sdk.query(sdk.collection(db, "statsAthletes"), sdk.where("lastName", "in", ["Archiv", "archiv"]),
+    sdk.orderBy("firstName"), sdk.startAt("An"), sdk.endAt("An\uf8ff"), sdk.limit(10));
+  assert.equal((await assertSucceeds(sdk.getDocs(search(admin)))).size, 2);
+  await assertFails(sdk.getDocs(search(owner)));
+  await assert.rejects(link(admin, "stopping", a), { code: "clubs/account-deleting" });
+  await assert.rejects(link(admin, "one", missing), { code: "person-link/person-missing" });
+  const forged = sdk.writeBatch(admin);
+  forged.update(user(admin, "one"), { archiveAthleteId: missing });
+  forged.set(reserve(admin, missing), { uid: "one" });
+  await assertFails(forged.commit());
+
+  const outcomes = await Promise.allSettled([link(admin, "one", a), link(dbFor("other-admin"), "two", a)]);
+  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
+  const winner = (await sdk.getDoc(reserve(admin, a))).data().uid;
+  if (winner === "two") {
+    await assert.rejects(link(admin, "one", a), { code: "person-link/already-linked" });
+    await assertSucceeds(link(admin, "two", null));
+    await assertSucceeds(link(admin, "one", a));
+  } else {
+    await assert.rejects(link(admin, "two", a), { code: "person-link/already-linked" });
+  }
+  assert.equal((await saved(owner, "one")).archiveAthleteId, a);
+  assert.deepEqual((await saved(owner, "one")).personLink, legacy);
+  assert.deepEqual((await sdk.getDoc(sdk.doc(admin, "clubProfiles/one"))).data(), club);
+  assert.deepEqual((await assertSucceeds(sdk.getDoc(sdk.doc(owner, "clubs/archive-link-club")))).data().managerIds, ["one"]);
+  await assertFails(sdk.deleteDoc(reserve(admin, a)));
+  await assertFails(sdk.updateDoc(user(owner, "one"), { archiveAthleteId: sdk.deleteField(), updatedAt: sdk.serverTimestamp() }));
+  await assertSucceeds(link(admin, "one", b));
+  assert.equal((await sdk.getDoc(reserve(admin, a))).exists(), false);
+  await assertSucceeds(personLinks.unlinkOwn(compatDb(owner), "one", fields, () => {}, "archive"));
+  await assertSucceeds(personLinks.unlinkOwn(compatDb(owner), "one", fields, () => {}, "archive"));
+  assert.equal((await sdk.getDoc(reserve(admin, b))).exists(), false);
+  assert.deepEqual((await saved(owner, "one")).personLink, legacy);
+
+  const two = dbFor("two");
+  await seed({ "users/two": { role: "trainer", personLinkStatus: "requested", personLinkRequest: { status: "requested" } } });
+  await assertSucceeds(link(admin, "two", a));
+  const approved = await saved(two, "two");
+  assert.equal(approved.archiveAthleteId, a);
+  assert.equal(approved.personLinkRequest, undefined);
+  assert.equal(approved.personLinkStatus, "open");
+  assert.equal(approved.role, "trainer");
+  await assertFails(sdk.updateDoc(user(two, "two"), { personLinkStatus: "requested" }));
+  await assertFails(sdk.deleteDoc(user(two, "two")));
+  await assertSucceeds(personLinks.deleteAccount(compatDb(two), "two"));
+  assert.equal((await sdk.getDoc(reserve(admin, a))).exists(), false);
+  await assertSucceeds(link(admin, "admin", b));
+  await assertSucceeds(link(admin, "admin", null));
+});
+
 test("changing, unlinking and deleting release reservations while users can only edit their own profile", { skip: !enabled }, async () => {
   await seedLinks();
   const db = dbFor("admin");

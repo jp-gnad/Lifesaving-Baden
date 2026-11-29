@@ -1,4 +1,4 @@
-const staticCache = "lifesaving-timer-static-firebase-v91";
+const staticCache = "lifesaving-timer-static-firebase-v92";
 const baseUrl = new URL("./", self.location.href);
 const relativeAppShell = [
   "./",
@@ -28,7 +28,7 @@ const relativeAppShell = [
   "./firestore-api.js?v=20261123-indicator-cache-v1",
   "./participant-store.js?v=20261112-import-reads-v1",
   "../assets/js/clubs-core.js?v=20261123-finanzen-v1",
-  "../assets/js/person-link-store.js?v=20261120-new-account-alerts-v1",
+  "../assets/js/person-link-store.js?v=20261129-archivlink-v1",
   "../assets/js/auth-core.js?v=20261123-indicator-cache-v1",
   "../assets/js/login.js?v=20261124-zoom-v1",
   "../assets/js/firebase-config.js?v=20261101-settings-v11",

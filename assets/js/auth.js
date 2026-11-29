@@ -983,7 +983,7 @@
   }
 
   function isPersonLinked(data) {
-    return Boolean(window.LifesavingPersonLinks.linkedPerson(data));
+    return window.LifesavingPersonLinks.hasAccountLink(data);
   }
 
   function hasPendingLinkRequest(data) {
@@ -2736,11 +2736,16 @@
   }
 
   function updateLinkManagementUi(data) {
-    if (!document.querySelector("[data-link-management]")) {
+    const controls = getLinkManagementControls();
+    if (!controls.root) {
       return;
     }
 
-    updateText("[data-linked-person-details]", formatLinkedPerson(window.LifesavingPersonLinks.linkedPerson(data)));
+    const links = window.LifesavingPersonLinks;
+    const archive = links.archiveAthleteId(data);
+    if (controls.unlinkButton) controls.unlinkButton.dataset.linkUnlink = archive ? "archive" : "legacy";
+    updateText("[data-linked-person-details]", archive
+      ? "Mit einer Person im Wettkampfarchiv verknüpft" : formatLinkedPerson(links.linkedPerson(data)));
     updateText("[data-linked-account-email]", data?.email || "");
     fillLinkRequestPreview(data || {});
     setLinkManagementStatus(data || {});
@@ -2919,17 +2924,19 @@
   async function unlinkOwnPerson(auth, button) {
     const user = auth.currentUser;
     if (!user || !window.firebase.firestore) return;
-    if (!window.confirm("Verknüpfung zu deiner Datenbankperson wirklich aufheben?")) return;
+    const archive = button?.dataset.linkUnlink === "archive";
+    if (!window.confirm(archive ? "Verknüpfung zum Wettkampfarchiv aufheben?"
+      : "Verknüpfung zu deiner Datenbankperson wirklich aufheben?")) return;
     try {
       setLoading(button, true, "Hebe auf …");
       setLinkManagementControlsDisabled(true);
       const data = await window.LifesavingPersonLinks.unlinkOwn(window.firebase.firestore(), user.uid,
-        window.firebase.firestore.FieldValue, () => requireCurrentUser(user));
+        window.firebase.firestore.FieldValue, () => requireCurrentUser(user), archive ? "archive" : "legacy");
       requireCurrentUser(user);
       writeUserDocCache(user.uid, data);
       updateLinkStatusUi(data);
       updateLinkManagementUi(data);
-      setLinkManagementMessage("Verknüpfung aufgehoben.", true);
+      setLinkManagementMessage(archive ? "Verknüpfung zum Wettkampfarchiv aufgehoben." : "Verknüpfung aufgehoben.", true);
     } catch (error) { setLinkManagementMessage(translateFirestoreError(error), false); }
     finally {
       setLoading(button, false);

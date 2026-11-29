@@ -21,11 +21,14 @@ from lib.statistics_excel import DISCIPLINES, FIELDS
 
 
 def header():
+    fields = list(FIELDS)
+    fields.insert(10, "4-Kampf (ohne HLW)")
+    fields.insert(12, "LSC Change")
     return ([None]*13 + [cell for d in DISCIPLINES for cell in
                          [d.replace("Rücken", "Rü.").replace("/", "/\n"), None, None, None, None]]
             + [None]*11,
-            list(FIELDS[:13]) + [s + "\xa0"*i for i in range(17) for s in ("Pl", "Time", "Points", "C", "St")]
-            + list(FIELDS[13:]))
+            fields[:13] + [s + "\xa0"*i for i in range(17) for s in ("Pl", "Time", "Points", "C", "St")]
+            + fields[13:])
 
 
 def line(name="Muster, Mia", age=89, event="BaWü-SEN - 2026", heat=1):
@@ -46,6 +49,8 @@ class StatisticsImport(unittest.TestCase):
             book.epoch = MAC_EPOCH
             sheet = book.active
             a, b = header()
+            b[10:13:2] = ["4-Kampf", "LSC-Change"]
+            b.append("4-Kampf (ohne HLW)")
             sheet.append(a)
             sheet.append(b)
             first, second = line(age=16, heat=1), line(age=16, heat=2)
@@ -57,6 +62,9 @@ class StatisticsImport(unittest.TestCase):
             second[6:8] = ["Schleswig-Holstein", "Deutschland"]
             first[13:18] = ["AK", "0:54,86", 0, "R17", "disq"]
             first[98] = "n.a."
+            first[10] = "=5+7"
+            first[12] = "#DIV/0!"
+            first.append("#N/A")
             second[8] = "ausg."
             second[98] = 500
             sheet.append(first)
@@ -75,6 +83,7 @@ class StatisticsImport(unittest.TestCase):
             direct_club[28:33] = [None, None, 0, "dnf", "disq"]
             direct_club[99] = first[99]
             sheet.append(direct_club)
+            sheet.append([None]*10 + ["#N/A"])
             sheet.merge_cells(start_row=1, start_column=14, end_row=1, end_column=18)
             sheet.cell(4, 20).number_format = "m:ss.00"
             sheet.cell(4, 20).value = 54860 / 86400000
@@ -105,6 +114,7 @@ class StatisticsImport(unittest.TestCase):
             self.assertEqual({d["id"]: d["data"] for d in actual["records"]},
                              {d["id"]: d["data"] for d in expected})
             result_row = next(doc["data"] for doc in actual["records"] if doc["collection"] == "statsResults")
+            self.assertEqual((result_row["overallPoints"], result_row["lsc"]), (1874.98, 461.33))
             organization = next(doc["data"] for doc in actual["records"] if doc["id"] == result_row["ogId"])
             self.assertIsNone(result_row["bzId"])
             self.assertEqual(organization["parentId"], result_row["lvId"])

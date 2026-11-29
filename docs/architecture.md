@@ -399,6 +399,7 @@ werden daraus keine Events konstruiert. Die ungenutzte alte Mannschaftsoberfläc
 |---|---|---|
 | `users/{uid}` | Profil, Rolle, Einstellungen, Linkanträge | Auth-/Kontenlogik; Rollen nur berechtigte Administration |
 | `personAccountLinks/{personId}` | Eindeutige Zuordnung Person zu Konto | `person-link-store.js` |
+| `statsAthleteAccountLinks/{athleteId}` | Eindeutige Zuordnung eines Archivathleten zu einem Konto mit `users/{uid}.archiveAthleteId` | `person-link-store.js`, gemeinsam mit dem Konto |
 | `timerParticipantDirectory/{id}` | Geschützte importierbare Personenliste | Wartungs-Sync mit Admin SDK |
 | `clubDirectory/{id}` | Namen für die Gliederungsverwaltung | derselbe Wartungs-Sync |
 | `timerEvents/{eventId}` | Eventdaten und getrennte Zugriffsrechte | Timer-Adapter |
@@ -493,6 +494,12 @@ mit dem Präfix `stats`. `tools/import_statistics.py` wählt die Quelle und den 
 `tools/import_statistics.mjs` führt Vorschau, Bestätigung und Protokoll.
 `tools/lib/statistics-store.mjs` vergleicht nur betroffene Dokumente und schreibt mit
 Versionsbedingungen. Dieses Archiv steht unabhängig neben Timer, Konten und Clubverwaltung.
+
+Die Suche zur Verknüpfung in Admin-Konten fragt `statsAthletes` nach dem
+Nachnamen ab. Eine Eingabe im Format `Nachname, Vorname` nutzt zusätzlich den
+Index für Nachname und Vorname. `archiveAthleteId` am Konto speichert die Auswahl. Die bisherige
+Personenzuordnung `personLink` bleibt die Quelle für das Clubprofil. Für den
+Timer- und Clubimport wird weiter `timerParticipantDirectory` verwendet.
 
 `tools/lib/` enthält die reine Planung von Sync-Änderungen und die Prüfung des
 erlaubten Firebase-Projekts. Nur die Wartungs-CLIs importieren das Admin SDK.

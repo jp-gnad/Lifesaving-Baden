@@ -113,6 +113,7 @@ service cloud.firestore {
         "accountDeletionStartedAt"
       ])
       && (!changedKeys.hasAny(["personLink"]) || validOwnerUnlink(changedKeys))
+      && (!changedKeys.hasAny(["archiveAthleteId"]) || validOwnerArchiveUnlink(changedKeys))
       && ownerKeepsLinkFieldsSafe(changedKeys);
     }
 
@@ -132,7 +133,8 @@ service cloud.firestore {
     }
 
     function hasStoredLinkId() {
-      return resource.data.get("personLink", null) is map;
+      return resource.data.get("personLink", null) is map
+        || statisticsId(resource.data.get("archiveAthleteId", null), "A");
     }
 
     function ownerKeepsLinkFieldsSafe(changedKeys) {
@@ -225,7 +227,9 @@ service cloud.firestore {
           "kader",
           "isKaderAthlete"
         ])
-        && !request.resource.data.keys().hasAny(["personLink", "linkedPersonId", "personId", "personLinked", "personLinkDecision"])
+        && !request.resource.data.keys().hasAny([
+          "personLink", "linkedPersonId", "personId", "personLinked", "personLinkDecision", "archiveAthleteId"
+        ])
         && request.resource.data.get("personLinkStatus", "open") != "linked"
         && (!request.resource.data.keys().hasAny(["adminReviewPending"])
           || request.resource.data.adminReviewPending == true);
@@ -247,6 +251,7 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         "linkedPersonId",
         "personLink",
+        "archiveAthleteId",
         "personId",
         "personLinkStatus",
         "personLinked",
@@ -304,6 +309,40 @@ service cloud.firestore {
           || (isOwner(resource.data.uid) && getAfter(/databases/$(database)/documents/users/$(resource.data.uid)).data.get("personLink", null) == null));
     }
 
+    function archiveLinkReleased(id) {
+      return id == null || !existsAfter(/databases/$(database)/documents/statsAthleteAccountLinks/$(id));
+    }
+
+    function validOwnerArchiveUnlink(changedKeys) {
+      let previous = resource.data.get("archiveAthleteId", null);
+      return statisticsId(previous, "A")
+        && changedKeys.hasOnly(["archiveAthleteId", "personLinkIssue", "updatedAt"])
+        && !request.resource.data.keys().hasAny(["archiveAthleteId", "personLinkIssue"])
+        && request.resource.data.updatedAt == request.time && archiveLinkReleased(previous);
+    }
+
+    function validAdminArchiveLink(uid) {
+      let previous = resource.data.get("archiveAthleteId", null);
+      let next = request.resource.data.get("archiveAthleteId", null);
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(["archiveAthleteId"])
+        || (statisticsAdmin() && archiveLinkReleased(previous)
+          && (next == null ? !("archiveAthleteId" in request.resource.data)
+            : statisticsId(next, "A")
+              && getAfter(/databases/$(database)/documents/statsAthleteAccountLinks/$(next)).data.uid == uid));
+    }
+
+    match /statsAthleteAccountLinks/{athleteId} {
+      allow get: if statisticsAdmin() && statisticsId(athleteId, "A");
+      allow list: if statisticsList();
+      allow create: if statisticsAdmin() && statisticsId(athleteId, "A")
+        && request.resource.data.keys().hasOnly(["uid"]) && request.resource.data.uid is string
+        && exists(/databases/$(database)/documents/statsAthletes/$(athleteId))
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.archiveAthleteId == athleteId;
+      allow delete: if (statisticsAdmin() || isOwner(resource.data.uid))
+        && (!existsAfter(/databases/$(database)/documents/users/$(resource.data.uid))
+          || getAfter(/databases/$(database)/documents/users/$(resource.data.uid)).data.get("archiveAthleteId", null) != athleteId);
+    }
+
     function validAdminReviewChange() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(["adminReviewPending"])
         || (resource.data.get("adminReviewPending", false) == true
@@ -317,7 +356,7 @@ service cloud.firestore {
       allow update: if resource.data.get("accountDeletionStartedAt", null) == null
         && request.resource.data.get("accountDeletionStartedAt", null) == null
         && clubRoleChangeSafe(uid) && ((isOwner(uid) && ownerKeepsProtectedFieldsSafe())
-        || (isAdmin() && validAdminReviewChange() && validAdminPersonLink(uid) && (adminAccount(resource.data)
+        || (isAdmin() && validAdminReviewChange() && validAdminPersonLink(uid) && validAdminArchiveLink(uid) && (adminAccount(resource.data)
           ? adminUpdatesOnlyPersonLink() : adminKeepsAdminGrantSafe(uid))));
       allow update: if verifiedUser() && isOwner(uid) && !isAdmin()
         && !adminAccount(resource.data) && resource.data.get("accountDeletionStartedAt", null) == null
@@ -325,7 +364,8 @@ service cloud.firestore {
         && request.resource.data.accountDeletionStartedAt == request.time && request.resource.data.updatedAt == request.time;
       allow delete: if !adminAccount(resource.data)
         && ((isAdmin() && request.auth.uid != uid) || (isOwner(uid) && !isAdmin()))
-        && linkReleased(resource.data.get("personLink", null)) && noClubResponsibilities(uid);
+        && linkReleased(resource.data.get("personLink", null))
+        && archiveLinkReleased(resource.data.get("archiveAthleteId", null)) && noClubResponsibilities(uid);
     }
 
     function validTimerEvent(data) {

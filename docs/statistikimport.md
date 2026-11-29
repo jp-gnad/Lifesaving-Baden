@@ -54,7 +54,7 @@ Für eine feste Blattauswahl `--sheet 'Blattname'` ergänzen. Zum Üben einen lo
 
 ## Wie Excel gelesen wird
 
-Die erste Kopfzeile benennt die 17 Disziplinen, die zweite die Datenspalten. Die alten Excel-Spalten `4-Kampf (ohne HLW)` und `LSC Change` sind optional. Der Importer erkennt jeden Fünferblock über seinen Namen und die Unterspalten `Pl / Time / Points / C / St`. Er behandelt Zeilenumbrüche, geschützte Leerzeichen, zusammengeführte Titelzellen und die Originalabkürzung „25m Rü. ohne Arme“. Umgestellte vollständige Blöcke behalten ihre Disziplin-ID. Unbekannte oder doppelte Spalten bzw. Blöcke stoppen den Import. XLSM-Makros werden nicht ausgeführt. Formeln in importierten Spalten brauchen einen in der Arbeitsmappe gespeicherten Ergebniswert.
+Die erste Kopfzeile benennt die 17 Disziplinen, die zweite die Datenspalten. Der Import überspringt `4-Kampf` (auch `4-Kampf (ohne HLW)`) und `LSC-Change` (auch `LSC Change`) samt ihren Zellinhalten, auch wenn diese Spalten mehrfach vorkommen. Der Importer erkennt jeden Fünferblock über seinen Namen und die Unterspalten `Pl / Time / Points / C / St`. Er behandelt Zeilenumbrüche, geschützte Leerzeichen, zusammengeführte Titelzellen und die Originalabkürzung „25m Rü. ohne Arme“. Umgestellte vollständige Blöcke behalten ihre Disziplin-ID. Unbekannte Überschriften oder doppelte Importfelder bzw. Blöcke stoppen den Import. XLSM-Makros werden nicht ausgeführt. Formeln in importierten Spalten brauchen einen in der Arbeitsmappe gespeicherten Ergebniswert.
 
 | Excel | Archiv und Interpretation |
 |---|---|

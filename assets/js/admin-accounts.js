@@ -106,10 +106,6 @@
       return normalizeDlrgBranchName(data?.dlrgBranch);
     }
 
-    function getAdminAccountLinkedId(data) {
-      return window.LifesavingPersonLinks.linkedPerson(data)?.id || "";
-    }
-
     function getAdminAccountRoleValue(data) {
       return getAccountRole(data, {}).value;
     }
@@ -133,8 +129,9 @@
       const search = [getAdminAccountName(data), data.firstName, data.lastName, data.displayName, data.email, data.googleEmail,
         getAdminAccountBranch(data), request?.firstName, request?.lastName, request?.accountEmail, data.personLinkIssue?.accountEmail,
         linked?.id, linked?.name, linked?.birthYear, linked ? String(linked.birthYear).slice(-2) : "", linked?.organization,
+        window.LifesavingPersonLinks.archiveAthleteId(data),
         getAdminAccountRoleLabel(role)].join(" ");
-      return window.LifesavingAdminAccountPages.matches(filters, { role, isNew, hasRequest, linked: Boolean(linked), search });
+      return window.LifesavingAdminAccountPages.matches(filters, { role, isNew, hasRequest, linked: isPersonLinked(data), search });
     }
 
     function getAdminAttentionTimestamp(data) {
@@ -225,6 +222,31 @@
       return person ? `${person.name} (${String(person.birthYear).slice(-2).padStart(2, "0")}) · ${person.organization || "Keine Gliederung"}` : "Nicht verknüpft";
     }
 
+    function formatArchiveAthlete(data) {
+      const suffix = data.discriminator ? ` (${data.discriminator})` : "";
+      const gender = data.gender === "w" ? "weiblich" : "männlich";
+      return `${data.lastName}, ${data.firstName}${suffix} · ${data.birthYear} · ${gender}`;
+    }
+
+    function archiveNameSpellings(name) {
+      const lower = name.toLocaleLowerCase("de");
+      const capitalized = lower.replace(/(^|[ -])\p{L}/gu, text => text.toLocaleUpperCase("de"));
+      return [...new Set([name, capitalized, lower])];
+    }
+
+    function showArchiveAthlete(id, label, updateAccessibleName) {
+      const owner = accountOwner, pages = accountPages;
+      const update = (text) => {
+        if (pages !== accountPages || !isCurrentUser(owner) || !label.isConnected) return;
+        label.textContent = text;
+        updateAccessibleName();
+      };
+      adminSearchCache.read(`athlete:${id}`, () => window.firebase.firestore().collection("statsAthletes")
+        .doc(id).get({ source: "server" }))
+        .then(doc => update(doc.exists ? formatArchiveAthlete(doc.data()) : "Archivathlet fehlt"))
+        .catch(() => update("Archivathlet konnte nicht geladen werden"));
+    }
+
     function setAdminAccountRoleDisplay(card, roleValue) {
       const display = card?.querySelector("[data-admin-account-role-display]");
       const select = card?.querySelector("[data-admin-account-role]");
@@ -256,7 +278,6 @@
       if (select) select.value = card.dataset.accountRoleValue || "standard";
     }
 
-    let adminAccountLinkOwners = new Map();
     let adminPersonSearch = null;
     let adminPersonSearchSequence = 0;
     let adminPersonSearchTimer;
@@ -269,7 +290,7 @@
       adminPersonSearch = { user: auth.currentUser, uid: card.dataset.targetUid, selected: null, busy: false };
       dialog.querySelector("[data-admin-person-email]").textContent = card.dataset.accountEmail;
       dialog.querySelector("[data-admin-person-search]").value = "";
-      dialog.querySelector("[data-admin-person-note]").textContent = "Mindestens 3 Buchstaben eingeben.";
+      dialog.querySelector("[data-admin-person-note]").textContent = "Nachname oder Nachname, Vorname eingeben.";
       dialog.querySelector("[data-admin-person-results]").replaceChildren();
       dialog.querySelector("[data-admin-person-selection]").hidden = true;
       dialog.querySelector("[data-admin-person-confirm]").disabled = true;
@@ -292,6 +313,7 @@
       dialog.querySelectorAll("[data-admin-person-close]").forEach((button) => button.addEventListener("click", close));
       dialog.addEventListener("cancel", (event) => { if (adminPersonSearch?.busy) event.preventDefault(); });
       dialog.addEventListener("close", () => {
+        if (dialog.open) return;
         window.clearTimeout(adminPersonSearchTimer);
         adminPersonSearchSequence += 1;
         adminPersonSearch = null;
@@ -305,38 +327,44 @@
         selection.hidden = true;
         confirm.disabled = true;
         results.replaceChildren();
-        const prefix = search.value.normalize("NFKD").toLowerCase().replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
-        note.textContent = prefix.length < 3 ? "Mindestens 3 Buchstaben eingeben." : "Suche …";
-        if (prefix.length < 3) return;
+        const prefix = search.value.normalize("NFC").trim().replace(/\s+/gu, " ");
+        const [lastName, firstName] = prefix.split(",", 2).map(name => name.trim());
+        note.textContent = lastName ? "Suche im Wettkampfarchiv …" : "Nachname oder Nachname, Vorname eingeben.";
+        if (!lastName) return;
         adminPersonSearchTimer = window.setTimeout(async () => {
           try {
             const read = async () => {
               const db = window.firebase.firestore();
-              const matches = await db.collection("timerParticipantDirectory").orderBy("searchName")
-                .startAt(prefix).endAt(`${prefix}\uf8ff`).limit(10).get({ source: "server" });
-              const ids = matches.docs.map((doc) => doc.id);
-              const links = ids.length ? await db.collection("personAccountLinks")
+              const athletes = db.collection("statsAthletes");
+              const query = firstName ? athletes.where("lastName", "in", archiveNameSpellings(lastName)).orderBy("firstName")
+                : athletes.orderBy("lastName");
+              const pages = await Promise.all(archiveNameSpellings(firstName || lastName)
+                .map(name => query.startAt(name).endAt(`${name}\uf8ff`).limit(10).get({ source: "server" })));
+              requireCurrentUser(state.user);
+              const found = new Map(pages.flatMap(page => page.docs.map(doc => [doc.id, formatArchiveAthlete(doc.data())])));
+              const matches = [...found].sort(([, a], [, b]) => a.localeCompare(b, "de")).slice(0, 10);
+              const ids = matches.map(([id]) => id);
+              const links = ids.length ? await db.collection("statsAthleteAccountLinks")
                 .where(window.firebase.firestore.FieldPath.documentId(), "in", ids).limit(10).get({ source: "server" }) : { docs: [] };
               return { matches, links };
             };
-            const { matches, links } = await (adminSearchCache ? adminSearchCache.read(prefix, read) : read());
+            const found = await (adminSearchCache ? adminSearchCache.read(`search:${prefix}`, read) : read());
             if (!active(state, sequence)) return;
-            for (const link of links.docs) adminAccountLinkOwners.set(link.id, { uid: link.data().uid, email: "Anderes Konto" });
-            const people = matches.docs.map((doc) => window.LifesavingPersonLinks.linkedPerson({ personLink: { ...doc.data(), id: doc.id } })).filter(Boolean);
-            note.textContent = people.length ? (matches.size === 10 ? "Bis zu 10 Treffer. Grenze den Namen bei Bedarf weiter ein." : "Person auswählen.") : "Keine Person gefunden.";
-            results.replaceChildren(...people.map((person) => {
+            const { matches, links } = found;
+            const owners = new Map(links.docs.map(link => [link.id, link.data().uid]));
+            note.textContent = matches.length ? (matches.length === 10 ? "Bis zu 10 Treffer. Suche bei Bedarf nach Nachname, Vorname." : "Athlet auswählen.") : "Keine Person im Wettkampfarchiv gefunden.";
+            results.replaceChildren(...matches.map(([id, name]) => {
               const button = document.createElement("button");
               button.type = "button";
               button.className = "admin-person-candidate";
-              const owner = adminAccountLinkOwners.get(person.id);
-              button.disabled = Boolean(owner && owner.uid !== state.uid);
+              button.disabled = owners.has(id) && owners.get(id) !== state.uid;
               button.dataset.occupied = String(button.disabled);
-              button.textContent = formatLinkedPerson(person) + (button.disabled ? ` · Bereits verknüpft: ${owner.email}` : "");
+              button.textContent = name + (button.disabled ? " · Bereits mit einem anderen Konto verknüpft" : "");
               button.addEventListener("click", () => {
                 if (!active(state, sequence) || state.busy) return;
-                state.selected = person;
+                state.selected = id;
                 results.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-                selection.textContent = `Ausgewählt: ${formatLinkedPerson(person)}`;
+                selection.textContent = `Ausgewählt: ${name}`;
                 selection.hidden = false;
                 confirm.disabled = false;
               });
@@ -356,7 +384,7 @@
         note.textContent = "Verknüpfung wird gespeichert …";
         let saved = false;
         try {
-          await window.LifesavingPersonLinks.commit(window.firebase.firestore(), state.uid, state.selected.id, state.user,
+          await window.LifesavingPersonLinks.commitArchive(window.firebase.firestore(), state.uid, state.selected,
             window.firebase.firestore.FieldValue, () => requireCurrentUser(state.user));
           requireCurrentUser(state.user);
           if (state.uid === state.user.uid) clearUserDocCache(state.uid);
@@ -372,7 +400,7 @@
         if (saved) {
           dialog.close();
           await refreshAdminAccount(auth, state.uid);
-          setAdminAccountMessage("Konto mit der ausgewählten Datenbankperson verknüpft.", true);
+          setAdminAccountMessage("Konto mit dem ausgewählten Archivathleten verknüpft.", true);
         }
       });
     }
@@ -380,11 +408,15 @@
     async function unlinkAdminPerson(auth, button) {
       const user = auth.currentUser;
       const card = button.closest("[data-admin-account-card]");
-      if (!user || !card || !window.confirm(`Verknüpfung für ${card.dataset.accountEmail} aufheben?`)) return;
+      const archive = button.dataset.adminAccountUnlink === "archive";
+      const label = archive ? "Archiv-Verknüpfung" : "Bisherige Personenverknüpfung";
+      if (!user || !card || !window.confirm(`${label} für ${card.dataset.accountEmail} aufheben?`)) return;
       try {
         button.disabled = true;
-        await window.LifesavingPersonLinks.commit(window.firebase.firestore(), card.dataset.targetUid, null, user,
-          window.firebase.firestore.FieldValue, () => requireCurrentUser(user));
+        const links = window.LifesavingPersonLinks, db = window.firebase.firestore(), fields = window.firebase.firestore.FieldValue;
+        const checkSession = () => requireCurrentUser(user);
+        if (archive) await links.commitArchive(db, card.dataset.targetUid, null, fields, checkSession);
+        else await links.commit(db, card.dataset.targetUid, null, user, fields, checkSession);
         requireCurrentUser(user);
         if (card.dataset.targetUid === user.uid) clearUserDocCache(user.uid);
         await refreshAdminAccount(auth, card.dataset.targetUid);
@@ -400,6 +432,7 @@
       const request = data.personLinkRequest || {};
       const issue = data.personLinkIssue || {};
       const linkedPerson = window.LifesavingPersonLinks.linkedPerson(data);
+      const archiveId = window.LifesavingPersonLinks.archiveAthleteId(data);
       const roleValue = getAdminAccountRoleValue(data);
       const notifications = window.LifesavingAccountNotifications.state(data);
       const { isNew, hasRequest: hasOpenRequest, hasIssue: hasOpenIssue } = notifications;
@@ -455,11 +488,19 @@
         element("span", "admin-account-club", accountBranch),
         element("span", "admin-account-email", accountEmail));
       const database = element("span", "admin-account-source admin-account-database");
+      const archiveLabel = archiveId ? element("strong", "admin-account-person-name", "Archivathlet wird geladen …") : null;
+      if (archiveLabel) database.append(archiveLabel);
       if (linkedPerson) {
-        database.append(element("strong", "admin-account-person-name", `${linkedPerson.name} (${String(linkedPerson.birthYear).slice(-2)})`),
+        const oldName = `${linkedPerson.name} (${String(linkedPerson.birthYear).slice(-2)})`;
+        database.append(element(archiveId ? "span" : "strong", "admin-account-person-name", archiveId ? `Bisherige Zuordnung: ${oldName}` : oldName),
           element("span", "admin-account-club", linkedPerson.organization || "Keine Gliederung hinterlegt"));
       }
-      summary.setAttribute("aria-label", `Konto: ${profileName} (${getAdminAccountBirthYear(data)}), ${accountBranch}, ${accountEmail}. Ergebnisdatenbank: ${formatLinkedPerson(linkedPerson)}. Bearbeiten`);
+      const updateAccessibleName = () => {
+        const linkSummary = [archiveLabel?.textContent, linkedPerson ? formatLinkedPerson(linkedPerson) : ""].filter(Boolean);
+        summary.setAttribute("aria-label", `Konto: ${profileName} (${getAdminAccountBirthYear(data)}), ${accountBranch}, ${accountEmail}. Ergebnisdatenbank: ${linkSummary.join(". ") || "Nicht verknüpft"}. Bearbeiten`);
+      };
+      updateAccessibleName();
+      if (archiveLabel) showArchiveAthlete(archiveId, archiveLabel, updateAccessibleName);
       summary.append(account, database);
 
       const editor = element("div", "admin-account-editor");
@@ -477,11 +518,14 @@
         roleLabel.append(createAdminAccountRoleDisplay(roleValue));
         toolbar.append(roleLabel);
       }
-      toolbar.append(iconAction(linkedPerson ? "Person ändern" : "Person verknüpfen", "adminAccountLink",
+      toolbar.append(iconAction(archiveId ? "Archivathlet ändern" : "Archivathlet verknüpfen", "adminAccountLink",
         "M8 5H5v14h14v-3M14 4l6 6M10 14l2-6 5-5 4 4-5 5-6 2Z"));
-      if (linkedPerson) {
-        const unlink = iconAction("Verknüpfung aufheben", "adminAccountUnlink",
+      for (const [kind, label] of [["archive", archiveId && "Archiv-Verknüpfung aufheben"],
+        ["legacy", linkedPerson && "Bisherige Personenverknüpfung aufheben"]]) {
+        if (!label) continue;
+        const unlink = iconAction(label, "adminAccountUnlink",
           "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71M3 3l18 18");
+        unlink.dataset.adminAccountUnlink = kind;
         unlink.className += " is-danger";
         toolbar.append(unlink);
       }
@@ -620,12 +664,6 @@
       renderAdminAccounts(visible, unloaded ? "Bisher keine Treffer." : "Keine Konten gefunden.");
     }
 
-    function refreshAdminLinkOwners() {
-      const accounts = accountPages.docs.map((doc) => ({ uid: doc.id, data: doc.data() || {} }));
-      adminAccountLinkOwners = new Map(accounts.filter((item) => isPersonLinked(item.data)).map((item) =>
-        [getAdminAccountLinkedId(item.data), { uid: item.uid, email: item.data.googleEmail || item.data.email || "Anderes Konto" }]));
-    }
-
     function loadAccountWindow(auth, { more = false } = {}) {
       const { list, refreshButton } = getAdminAccountControls();
       const user = auth.currentUser;
@@ -652,7 +690,6 @@
             if (!more && filters.role && filters.role !== "standard" && pages.fallback(filters.role, filters.status)) break;
             read += await pages.next(filters.role, filters.status);
           }
-          if (current()) refreshAdminLinkOwners();
         } catch (error) {
           if (current()) setAdminAccountMessage(translateFirestoreError(error), false);
         } finally {
@@ -714,7 +751,6 @@
       if (pages !== accountPages) return;
       pages.replace(doc);
       adminSearchCache?.clear();
-      refreshAdminLinkOwners();
       showAccountPages();
     }
 

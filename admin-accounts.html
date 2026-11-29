@@ -34,15 +34,15 @@
     <script defer src="assets/js/firebase-config.js?v=20261101-settings-v11"></script>
     <script defer src="assets/js/clubs-core.js?v=20261123-finanzen-v1"></script>
     <script defer src="assets/js/clubs-store.js?v=20261123-kaderentfernung-v1"></script>
-    <script defer src="assets/js/person-link-store.js?v=20261120-new-account-alerts-v1"></script>
+    <script defer src="assets/js/person-link-store.js?v=20261129-archivlink-v1"></script>
     <script defer src="assets/js/auth-core.js?v=20261123-indicator-cache-v1"></script>
     <script defer src="assets/js/member-view-cache.js?v=20261120-member-return-v1"></script>
     <script defer src="assets/js/account-notifications-core.js?v=20261120-new-account-alerts-v1"></script>
     <script defer src="assets/js/admin-notifications.js?v=20261124-overview-v1"></script>
     <script defer src="assets/js/collection-pages.js?v=20261120-performance-v2"></script>
     <script defer src="assets/js/admin-account-pages.js?v=20261124-overview-v1"></script>
-    <script defer src="assets/js/admin-accounts.js?v=20261124-filtermenue-v1"></script>
-    <script defer src="assets/js/auth.js?v=20261124-name-preview-v1"></script>
+    <script defer src="assets/js/admin-accounts.js?v=20261129-archivlink-v1"></script>
+    <script defer src="assets/js/auth.js?v=20261129-archivlink-v1"></script>
   </head>
   <body class="auth-context-loading" data-page="admin-accounts">
     <header class="site-header">
@@ -116,14 +116,14 @@
 
     <dialog class="admin-person-dialog" data-admin-person-dialog aria-labelledby="admin-person-title">
       <div class="admin-person-heading">
-        <h2 id="admin-person-title">Person verknüpfen</h2>
+        <h2 id="admin-person-title">Archivathlet verknüpfen</h2>
         <button type="button" class="admin-link-icon-button" data-admin-person-close aria-label="Schließen">×</button>
       </div>
       <p class="admin-person-email" data-admin-person-email></p>
-      <label class="admin-account-search">Person suchen
-        <input type="search" data-admin-person-search autocomplete="off" maxlength="80" placeholder="Name suchen …">
+      <label class="admin-account-search">Nachname im Wettkampfarchiv
+        <input type="search" data-admin-person-search autocomplete="off" maxlength="80" placeholder="Nachname, Vorname">
       </label>
-      <p data-admin-person-note role="status">Mindestens 3 Buchstaben eingeben.</p>
+      <p data-admin-person-note role="status">Nachname oder Nachname, Vorname eingeben.</p>
       <div class="admin-person-results" data-admin-person-results></div>
       <p class="admin-person-selection" data-admin-person-selection hidden></p>
       <div class="admin-person-actions">
