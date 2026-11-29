@@ -64,7 +64,10 @@ def stable_id(prefix, *parts):
 
 def columns(top, bottom):
     labels = {heading(name): name for name in FIELDS}
-    ignored_headings = {heading(name) for name in ("4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change")}
+    labels[heading("Mehrkampf Punkte")] = "3-Kampf"
+    ignored_headings = {
+        heading(name) for name in ("4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change", "Sonstiges", "Sonstiges2")
+    }
     disciplines = {heading(name): f"D{i:03d}" for i, name in enumerate(DISCIPLINES, 1)}
     disciplines[heading("25m Rü. ohne Arme")] = "D016"
     bottom = [heading(value) for value in bottom]

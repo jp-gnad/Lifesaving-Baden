@@ -49,8 +49,8 @@ class StatisticsImport(unittest.TestCase):
             book.epoch = MAC_EPOCH
             sheet = book.active
             a, b = header()
-            b[10:13:2] = ["4-Kampf", "LSC-Change"]
-            b.append("4-Kampf (ohne HLW)")
+            b[9:13] = ["Mehrkampf   Punkte", "Sonstiges", "LSC", "Sonstiges2"]
+            b.extend(["4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change"])
             sheet.append(a)
             sheet.append(b)
             first, second = line(age=16, heat=1), line(age=16, heat=2)

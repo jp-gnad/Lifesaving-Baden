@@ -15,7 +15,9 @@
   const idFor = index => "D" + String(index + 1).padStart(3, "0");
   const clean = value => String(value ?? "").normalize("NFC").trim().replace(/\s+/gu, " ");
   const heading = value => clean(value).toLowerCase().replace(/[\s.()/-]/gu, "");
-  const ignoredHeadings = new Set(["4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change"].map(heading));
+  const ignoredHeadings = new Set(
+    ["4-Kampf", "4-Kampf (ohne HLW)", "LSC-Change", "Sonstiges", "Sonstiges2"].map(heading)
+  );
   const countryName = value => clean(value).toUpperCase() === "GER" ? "Deutschland" : clean(value);
 
   function organizationIdentity(kind, name, federation, regions) {
@@ -34,6 +36,7 @@
 
   function columns(top, bottom) {
     const labels = new Map(fields.map(name => [heading(name), name]));
+    labels.set(heading("Mehrkampf Punkte"), "3-Kampf");
     const names = new Map(disciplines.map((name, index) => [heading(name), idFor(index)]));
     names.set(heading("25m Rü. ohne Arme"), "D016");
     const headers = Array.from(bottom, heading);
