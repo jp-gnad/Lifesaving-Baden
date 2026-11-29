@@ -218,8 +218,12 @@
       return display;
     }
 
+    function formatPersonNameWithYear(name, birthYear) {
+      return `${name} (${String(birthYear).slice(-2).padStart(2, "0")})`;
+    }
+
     function formatLinkedPerson(person) {
-      return person ? `${person.name} (${String(person.birthYear).slice(-2).padStart(2, "0")}) · ${person.organization || "Keine Gliederung"}` : "Nicht verknüpft";
+      return person ? `${formatPersonNameWithYear(person.name, person.birthYear)} · ${person.organization || "Keine Gliederung"}` : "Nicht verknüpft";
     }
 
     function formatArchiveAthlete(data) {
@@ -243,7 +247,12 @@
       };
       adminSearchCache.read(`athlete:${id}`, () => window.firebase.firestore().collection("statsAthletes")
         .doc(id).get({ source: "server" }))
-        .then(doc => update(doc.exists ? formatArchiveAthlete(doc.data()) : "Archivathlet fehlt"))
+        .then(doc => {
+          if (!doc.exists) { update("Archivathlet fehlt"); return; }
+          const { firstName, lastName, discriminator, birthYear } = doc.data();
+          const suffix = discriminator ? ` (${discriminator})` : "";
+          update(formatPersonNameWithYear(`${firstName} ${lastName}${suffix}`, birthYear));
+        })
         .catch(() => update("Archivathlet konnte nicht geladen werden"));
     }
 
@@ -440,7 +449,8 @@
       const profile = getNameDetailsFromData(data);
       const profileName = profile.displayName || formatFullName(profile.firstName, profile.lastName) || "Kein Name hinterlegt";
       const accountEmail = data.googleEmail || data.email || "Keine E-Mail gespeichert";
-      const accountBranch = getAdminAccountBranch(data) || "Keine Gliederung hinterlegt";
+      const accountOrganization = getAdminAccountBranch(data);
+      const accountBranch = accountOrganization || "Keine Gliederung hinterlegt";
       const editorId = `admin-account-editor-${item.uid.replace(/[^a-z0-9_-]/gi, "")}`;
       const element = (tag, className, text) => {
         const result = document.createElement(tag);
@@ -488,19 +498,20 @@
         element("span", "admin-account-club", accountBranch),
         element("span", "admin-account-email", accountEmail));
       const database = element("span", "admin-account-source admin-account-database");
-      const archiveLabel = archiveId ? element("strong", "admin-account-person-name", "Archivathlet wird geladen …") : null;
-      if (archiveLabel) database.append(archiveLabel);
-      if (linkedPerson) {
-        const oldName = `${linkedPerson.name} (${String(linkedPerson.birthYear).slice(-2)})`;
-        database.append(element(archiveId ? "span" : "strong", "admin-account-person-name", archiveId ? `Bisherige Zuordnung: ${oldName}` : oldName),
-          element("span", "admin-account-club", linkedPerson.organization || "Keine Gliederung hinterlegt"));
+      const databaseName = element("strong", "admin-account-person-name", archiveId ? "Archivathlet wird geladen …"
+        : linkedPerson ? formatPersonNameWithYear(linkedPerson.name, linkedPerson.birthYear) : "");
+      const databaseBranch = element("span", "admin-account-club", archiveId ? accountBranch
+        : linkedPerson?.organization || "Keine Gliederung hinterlegt");
+      if (archiveId || linkedPerson) {
+        if (archiveId && accountOrganization) databaseBranch.title = "Gliederung aus dem Kontoprofil";
+        database.append(databaseName, databaseBranch);
       }
       const updateAccessibleName = () => {
-        const linkSummary = [archiveLabel?.textContent, linkedPerson ? formatLinkedPerson(linkedPerson) : ""].filter(Boolean);
-        summary.setAttribute("aria-label", `Konto: ${profileName} (${getAdminAccountBirthYear(data)}), ${accountBranch}, ${accountEmail}. Ergebnisdatenbank: ${linkSummary.join(". ") || "Nicht verknüpft"}. Bearbeiten`);
+        const linkSummary = archiveId || linkedPerson ? `${databaseName.textContent} · ${databaseBranch.textContent}` : "Nicht verknüpft";
+        summary.setAttribute("aria-label", `Konto: ${profileName} (${getAdminAccountBirthYear(data)}), ${accountBranch}, ${accountEmail}. Ergebnisdatenbank: ${linkSummary}. Bearbeiten`);
       };
       updateAccessibleName();
-      if (archiveLabel) showArchiveAthlete(archiveId, archiveLabel, updateAccessibleName);
+      if (archiveId) showArchiveAthlete(archiveId, databaseName, updateAccessibleName);
       summary.append(account, database);
 
       const editor = element("div", "admin-account-editor");
@@ -530,6 +541,11 @@
         toolbar.append(unlink);
       }
       editor.append(toolbar);
+      if (archiveId && linkedPerson) {
+        const details = element("dl", "admin-request-details");
+        appendAdminRequestDetail(details, "Bisherige Personenverknüpfung", formatLinkedPerson(linkedPerson));
+        editor.append(details);
+      }
       if (hasOpenRequest || hasOpenIssue) {
         const details = element("dl", "admin-request-details");
         if (hasOpenIssue) {
