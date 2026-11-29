@@ -17,6 +17,7 @@
 
   function create({ document, getStorage = () => null }) {
     let snapshot = null;
+    let profileConfirmed = false;
     function setAttribute(element, name, value) {
       if (element && element.getAttribute?.(name) !== value) element.setAttribute(name, value);
     }
@@ -27,9 +28,10 @@
     function setText(element, value) {
       if (element.textContent !== value) element.textContent = value;
     }
-    function renderProfile(profile) {
-      const missing = profile ? profile.personal + profile.links : 0;
+    function renderProfile(profile, { preview = false } = {}) {
       const linked = profile?.links === 0;
+      const linkKnown = Boolean(profile) && (linked || !preview || document.body?.dataset?.page !== "app");
+      const missing = (profile?.personal || 0) + (linkKnown ? profile.links : 0);
       const label = `${missing} offene ${missing === 1 ? "Angabe" : "Angaben"}`;
       document.querySelectorAll("[data-link-indicator]").forEach((element) => setHidden(element, !linked, true));
       document.querySelectorAll("[data-account-attention], [data-account-manage-attention]").forEach((element) => {
@@ -44,7 +46,7 @@
         setText(element, count ? String(count) : "");
         setAttribute(element.closest("a"), "aria-label", count ? `${categories[category]} – ${count} offene ${count === 1 ? "Angabe" : "Angaben"}` : categories[category]);
       });
-      document.querySelectorAll("[data-account-open]").forEach((element) => setAttribute(element, "aria-label", profile
+      document.querySelectorAll("[data-account-open]").forEach((element) => setAttribute(element, "aria-label", linkKnown
         ? `Kontoprofil öffnen – Konto ${linked ? "verknüpft" : "nicht verknüpft"}${missing ? `, ${label}` : ""}` : "Kontoprofil öffnen"));
       document.querySelectorAll(".account-manage").forEach((element) => setAttribute(element, "aria-label", missing
         ? `Kontoeinstellungen – ${label}` : "Kontoeinstellungen"));
@@ -62,11 +64,14 @@
       });
     }
     function render() {
-      renderProfile(snapshot?.profile);
+      renderProfile(snapshot?.profile, { preview: !profileConfirmed });
       Object.keys(counts).forEach(renderCount);
     }
-    function save(next) {
-      if (JSON.stringify(snapshot) === JSON.stringify(next)) return;
+    function save(next, refresh = false) {
+      if (JSON.stringify(snapshot) === JSON.stringify(next)) {
+        if (refresh) render();
+        return;
+      }
       snapshot = next;
       try {
         if (next) getStorage()?.setItem(key, JSON.stringify(next));
@@ -75,6 +80,7 @@
       render();
     }
     function restore() {
+      profileConfirmed = false;
       try {
         const raw = JSON.parse(getStorage()?.getItem(key) || "null");
         snapshot = raw && typeof raw.uid === "string" && raw.uid && raw.uid.length < 256 ? { uid: raw.uid } : null;
@@ -91,11 +97,15 @@
       render();
     }
     function setAccount(uid) {
-      if (!uid) save(null);
-      else if (snapshot?.uid !== uid) save({ uid });
+      if (uid && snapshot?.uid === uid) return;
+      profileConfirmed = false;
+      save(uid ? { uid } : null);
     }
     function setProfile(uid, profile) {
-      if (uid === snapshot?.uid && snapshot) save({ ...snapshot, profile });
+      if (!snapshot || uid !== snapshot.uid) return;
+      const refresh = !profileConfirmed;
+      profileConfirmed = true;
+      save({ ...snapshot, profile }, refresh);
     }
     function setRole(uid, isAdmin) {
       if (!snapshot || snapshot.uid !== uid) return;

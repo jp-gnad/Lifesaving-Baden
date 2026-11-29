@@ -67,6 +67,9 @@ Für Rückkehrer stellt `member-view-cache.js` einen getrennten, höchstens 30 M
 alten Sitzungsschnappschuss für die vollständige Übersicht bereit. Erst nach
 Erkennen desselben bestätigten Firebase-Kontos zeigt `auth.js` diese Übersicht
 ohne wartende Skeletons.
+Eine gespeicherte Archivverknüpfung erscheint dabei sofort. Fehlt eine
+Verknüpfung in der Vorschau, wartet Home mit dem Verknüpfungshinweis und der
+Fortschrittsliste auf den frischen Profilabruf.
 Der unveränderte frische Abgleich läuft im Hintergrund und korrigiert die Anzeige.
 Die Vorschau startet keine Admin-Listener oder Fachmodule und befüllt weder
 Formulare noch den geschäftlich genutzten Profilcache. Änderungen am Profil

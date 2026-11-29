@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { create } = require("../assets/js/account-indicators.js");
 
-function page(storage = new Map()) {
+function page(storage = new Map(), pageName) {
   function node() {
     const attributes = new Map();
     let text = "", hidden = true, writes = 0;
@@ -11,7 +11,7 @@ function page(storage = new Map()) {
       get writes() { return writes; }, classList: { toggle() {} },
       getAttribute: (name) => attributes.get(name), setAttribute: (name, value) => attributes.set(name, value) };
   }
-  const green = node(), red = node(), settings = node(), accounts = node(), clubs = node(), timer = node();
+  const green = node(), red = node(), settings = node(), accounts = node(), clubs = node(), timer = node(), accountOpen = node();
   settings.dataset = { settingsAttention: "personal" };
   for (const badge of [settings, accounts, clubs]) {
     const app = node();
@@ -19,14 +19,34 @@ function page(storage = new Map()) {
   }
   const elements = {
     "[data-link-indicator]": [green], "[data-account-attention], [data-account-manage-attention]": [red],
+    "[data-account-open]": [accountOpen],
     "[data-settings-attention]": [settings], "[data-admin-notification-count]": [accounts], "[data-club-notification-count]": [clubs],
     "[data-timer-account-header-attention], [data-timer-account-manage-attention]": [timer],
   };
-  const api = create({ document: { querySelectorAll: (selector) => elements[selector] || [] }, getStorage: () => ({
+  const api = create({ document: { body: { dataset: { page: pageName } }, querySelectorAll: (selector) => elements[selector] || [] }, getStorage: () => ({
     getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key),
   }) });
-  return { api, storage, green, red, settings, accounts, clubs, timer };
+  return { api, storage, green, red, settings, accounts, clubs, timer, accountOpen };
 }
+
+test("Home waits for confirmation before displaying a missing link from storage", () => {
+  const first = page();
+  first.api.setAccount("member");
+  const unlinked = { personal: 0, links: 1 };
+  first.api.setProfile("member", unlinked);
+
+  const home = page(first.storage, "app");
+  home.api.restore();
+  home.api.setAccount("member");
+  home.api.setRole("member", false);
+  assert.equal(home.red.hidden, true);
+  assert.equal(home.accountOpen.getAttribute("aria-label"), "Kontoprofil öffnen");
+
+  home.api.setProfile("member", unlinked);
+  assert.equal(home.red.hidden, false);
+  assert.equal(home.red.textContent, "1");
+  assert.match(home.accountOpen.getAttribute("aria-label"), /Konto nicht verknüpft/);
+});
 
 test("a new page paints the saved green link and red counters before auth and changes only different values", () => {
   const home = page();

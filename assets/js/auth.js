@@ -1093,6 +1093,8 @@
   }
 
   function updateLinkStatusUi(data, { preview = false } = {}) {
+    // A preview without a link can predate an archive match or omit its ID.
+    if (preview && page === "app" && !isPersonLinked(data)) return;
     if (!preview || !accountIndicators?.hasProfile()) accountIndicators?.renderProfile(data && getMissingAccountCounts(data));
     updateAccountChecklist(data);
   }

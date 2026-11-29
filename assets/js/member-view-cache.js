@@ -4,7 +4,7 @@
   const roles = new Set(["standard", "athlete", "trainer", "organizer", "admin"]);
   function profileForDisplay(data = {}) {
     const profile = {};
-    for (const key of ["firstName", "lastName", "displayName", "dlrgBranch", "birthDate", "gender", "personLinkStatus"]) {
+    for (const key of ["firstName", "lastName", "displayName", "dlrgBranch", "birthDate", "gender", "personLinkStatus", "archiveAthleteId"]) {
       if (typeof data[key] === "string") profile[key] = data[key];
     }
     if (data.personLink && typeof data.personLink === "object") {

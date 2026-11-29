@@ -3081,7 +3081,8 @@ test("profile fields appear immediately and roll back a failed save without clai
 function roleUiNode() {
   const classes = new Set(), attributes = new Map();
   return { dataset: {}, textContent: "Standard", hidden: true, classes, attributes,
-    classList: { toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }, remove(name) { classes.delete(name); } },
+    classList: { toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+      add(name) { classes.add(name); }, remove(name) { classes.delete(name); } },
     setAttribute: (name, value) => attributes.set(name, value), removeAttribute: (name) => attributes.delete(name) };
 }
 
@@ -3320,9 +3321,13 @@ function dashboardReturnHarness({ cached = true, read, user, token, launch = fal
   const classes = new Set(["auth-context-loading"]);
   h.document.body.classList = { add: (name) => classes.add(name), remove: (name) => classes.delete(name) };
   const main = roleUiNode(), role = roleUiNode(), name = roleUiNode(), error = roleUiNode(), admin = roleUiNode();
+  const checklist = roleUiNode(), linkRequest = roleUiNode(), linkIndicator = roleUiNode(), accountOpen = roleUiNode();
+  checklist.querySelector = (selector) => selector === '[data-check-item="linkRequest"]' ? linkRequest : null;
+  accountOpen.addEventListener = () => {};
   name.textContent = ""; error.textContent = ""; main.setAttribute("inert", ""); admin.classes.add("is-hidden");
-  h.document.querySelector = (selector) => ({ main, "[data-auth-error]": error })[selector] || null;
+  h.document.querySelector = (selector) => ({ main, "[data-auth-error]": error, "[data-account-open]": accountOpen })[selector] || null;
   h.document.querySelectorAll = (selector) => ({ "[data-user-name]": [name], "[data-admin-only]": [admin],
+    "[data-account-checklist]": [checklist], "[data-link-indicator]": [linkIndicator], "[data-account-open]": [accountOpen],
     ".dashboard-header, [data-account-role]": [role], "[data-account-role]": [role] })[selector] || [];
   const cache = h.window.LifesavingMemberViewCache.create({ getStorage: () => h.window.sessionStorage });
   if (cached) cache.write(h.auth.currentUser.uid, { firstName: "Anna", lastName: "Baden", displayName: "Anna Baden" }, "admin");
@@ -3331,9 +3336,54 @@ function dashboardReturnHarness({ cached = true, read, user, token, launch = fal
   h.window.LifesavingClubNotifications = { create: () => ({ start() { clubStarts++; }, stop() {} }) };
   h.window.LifesavingAppLaunch = { active: launch, hold() {}, fail() {}, async ready(current) { readyCalls++; return current(); } };
   vm.runInContext(source("assets/js/auth.js"), h.context);
-  return { ...h, cache, classes, main, role, name, error, admin,
+  return { ...h, cache, classes, main, role, name, error, admin, checklist, linkRequest, linkIndicator, accountOpen,
     get adminStarts() { return adminStarts; }, get clubStarts() { return clubStarts; }, get readyCalls() { return readyCalls; } };
 }
+
+test("an older Home preview never shows a missing link while the archive link is being checked", async () => {
+  const pending = deferred(), h = dashboardReturnHarness({ read: () => pending.promise });
+  const user = h.auth.currentUser;
+  const profile = { firstName: "Anna", lastName: "Baden", dlrgBranch: "Baden", birthDate: "2001-02-03", gender: "weiblich" };
+  h.cache.write(user.uid, profile, "standard");
+  h.window.sessionStorage.setItem("lifesaving-baden:account-indicators:v1", JSON.stringify({
+    uid: user.uid, profile: { personal: 0, links: 1 },
+  }));
+  h.window.LifesavingAccountIndicators.restore();
+  assert.equal(h.accountOpen.attributes.get("aria-label"), "Kontoprofil öffnen");
+  h.callbacks.auth(user);
+  await new Promise(setImmediate);
+  assert.equal(h.main.attributes.has("inert"), false);
+  assert.equal(h.counts.reads, 1);
+  assert.equal(h.checklist.hidden, true);
+  assert.equal(h.accountOpen.attributes.get("aria-label"), "Kontoprofil öffnen");
+
+  pending.resolve({ exists: true, data: () => ({ ...profile, role: "standard", archiveAthleteId: "A" + "a".repeat(32) }) });
+  await new Promise(setImmediate);
+  assert.equal(h.checklist.hidden, true);
+  assert.equal(h.linkIndicator.hidden, false);
+  assert.match(h.accountOpen.attributes.get("aria-label"), /Konto verknüpft/);
+  assert.equal(h.counts.warnings.length, 0);
+});
+
+test("Home shows a cached archive link immediately and shows a missing link only after a fresh check", async () => {
+  const pending = deferred(), h = dashboardReturnHarness({ read: () => pending.promise });
+  const user = h.auth.currentUser;
+  const profile = { firstName: "Anna", lastName: "Baden", dlrgBranch: "Baden", birthDate: "2001-02-03", gender: "weiblich" };
+  h.cache.write(user.uid, { ...profile, archiveAthleteId: "A" + "a".repeat(32) }, "standard");
+  h.callbacks.auth(user);
+  assert.equal(h.counts.reads, 0);
+  assert.equal(h.checklist.hidden, true);
+  assert.equal(h.linkIndicator.hidden, false);
+  assert.match(h.accountOpen.attributes.get("aria-label"), /Konto verknüpft/);
+
+  pending.resolve({ exists: true, data: () => ({ ...profile, role: "standard" }) });
+  await new Promise(setImmediate);
+  assert.equal(h.checklist.hidden, false);
+  assert.equal(h.linkRequest.hidden, false);
+  assert.equal(h.linkIndicator.hidden, true);
+  assert.match(h.accountOpen.attributes.get("aria-label"), /Konto nicht verknüpft/);
+  assert.equal(h.counts.warnings.length, 0);
+});
 
 test("account avatars update on every member page before a delayed authentication reload or profile read", async () => {
   for (const [file, page] of [["app.html", "app"], ["account-settings.html", "settings"], ["admin-accounts.html", "admin-accounts"],
