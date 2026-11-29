@@ -546,6 +546,10 @@
   }
 
   function initAppPage(auth) {
+    const profilePanel = document.querySelector("#member-panel-profile");
+    const profileResults = profilePanel && window.LifesavingMemberProfileResults?.create({
+      panel: profilePanel, getDatabase: () => window.firebase.firestore(), isCurrentUser,
+    });
     const logoutButtons = document.querySelectorAll("[data-logout]");
     const accountOpenButton = document.querySelector("[data-account-open]");
     const accountOverlay = document.querySelector("[data-account-overlay]");
@@ -660,6 +664,7 @@
         }
 
         document.body.classList.remove("auth-context-loading");
+        profileResults?.setUser(activeUser);
         if (page === "app" && window.LifesavingAppLaunch) {
           const ready = await window.LifesavingAppLaunch.ready(() => isCurrentUser(activeUser));
           if (!ready || !isCurrentUser(activeUser)) return;
@@ -709,6 +714,7 @@
 
     function handleAuthState(user) {
       if (user && !isCurrentUser(user)) return;
+      profileResults?.setUser(null);
       window.LifesavingAccountAvatar?.setUser(user, user ? getInitials(user) : "?");
       accountIndicators?.setAccount(user?.uid);
       if (!user) clearAllUserDocCaches();

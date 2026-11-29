@@ -117,7 +117,7 @@
     return fetchLocal(url, request);
   };
   document.body.dataset.page = "admin-preview";
-  const response = await fetch("assets/js/auth.js?v=20261129-archivlink-v1");
+  const response = await fetch("assets/js/auth.js?v=20261129-profile-results-v1");
   const script = document.createElement("script");
   window.fixtureProfile = records.get(`users/${auth.currentUser.uid}`);
   const initialize = settingsPreview

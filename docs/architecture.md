@@ -482,6 +482,10 @@ Geschlecht, Phase und Wertungsart liegt in `statistics-overview-core.js`.
 Mehrkampfwertungen erscheinen pro Phase. Einzelkampfwertungen erscheinen pro
 Disziplin mit einer Phasenauswahl, wenn mehrere Phasen für diese Disziplin
 vorliegen. Die Phasenauswahl arbeitet mit den bereits geladenen Ergebnissen.
+`member-profile-results.js` lädt beim Öffnen von **Profil** nur die Ergebnisse
+zur Archivathleten-ID des Kontos. Es fasst die Phasen pro Wettkampf zusammen,
+lädt Wettkampf-Stammdaten für die chronologische Sortierung und liest die
+Disziplinnamen erst beim Aufklappen einer Ergebniszeile.
 `statistics-import.js` lädt über `auth-core.js` die aktuelle Admin-Rolle.
 `statistics-excel-core.js` verarbeitet die Arbeitsmappe mit dem lokal eingebundenen
 SheetJS. Die ID-Bildung und das Ergebnisformat entsprechen dem bestehenden

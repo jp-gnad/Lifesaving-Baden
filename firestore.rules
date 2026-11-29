@@ -1495,7 +1495,25 @@ service cloud.firestore {
     }
 
     function statisticsList() {
-      return statisticsAdmin() && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 50;
+      return statisticsAdmin() && statisticsPage();
+    }
+
+    function statisticsPage() {
+      return request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 50;
+    }
+
+    function statisticsProfileAthlete() {
+      let profile = adminData();
+      return profile.get("accountDeletionStartedAt", null) == null ? profile.get("archiveAthleteId", null) : null;
+    }
+
+    function hasStatisticsProfile() {
+      return verifiedUser() && statisticsId(statisticsProfileAthlete(), "A");
+    }
+
+    function ownsStatisticsResult() {
+      let athleteId = verifiedUser() ? statisticsProfileAthlete() : null;
+      return statisticsId(athleteId, "A") && resource.data.athleteId == athleteId;
     }
 
     function statisticsId(id, prefix) {
@@ -1563,7 +1581,7 @@ service cloud.firestore {
           && data.rule is string && data.country is string && data.city is string
           && data.get("phaseCount", null) in [null, 1, 2, 3];
       }
-      allow get: if statisticsAdmin() && statisticsId(id, "W");
+      allow get: if statisticsId(id, "W") && (statisticsAdmin() || hasStatisticsProfile());
       allow list: if statisticsList();
       allow create: if statisticsAdmin() && statisticsId(id, "W") && validCompetition(request.resource.data);
       allow update: if statisticsAdmin() && statisticsId(id, "W") && validCompetition(request.resource.data)
@@ -1573,7 +1591,7 @@ service cloud.firestore {
     }
 
     match /statsDisciplines/{id} {
-      allow get: if statisticsAdmin() && id.matches('^D00[1-9]$|^D01[0-8]$');
+      allow get: if id.matches('^D00[1-9]$|^D01[0-8]$') && (statisticsAdmin() || hasStatisticsProfile());
       allow list: if statisticsList();
       allow create, update: if statisticsAdmin() && id.matches('^D00[1-9]$|^D01[0-8]$')
         && statisticsFields(request.resource.data, ["name", "category", "distance", "sortOrder"], [])
@@ -1603,8 +1621,8 @@ service cloud.firestore {
       function legacyFields() {
         return ["roundTotal", "fourEventPoints", "legacyLscChange", "hlw"];
       }
-      allow get: if statisticsAdmin() && statisticsId(id, "R");
-      allow list: if statisticsList();
+      allow get: if statisticsId(id, "R") && (statisticsAdmin() || ownsStatisticsResult());
+      allow list: if statisticsPage() && (statisticsAdmin() || ownsStatisticsResult());
       allow create: if statisticsAdmin() && statisticsId(id, "R") && validResult(request.resource.data)
         && !request.resource.data.keys().hasAny(legacyFields());
       allow update: if statisticsAdmin() && statisticsId(id, "R") && validResult(request.resource.data)

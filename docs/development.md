@@ -104,6 +104,8 @@ Nach Start des lokalen HTTP-Servers:
   lokaler Skripte und führt `auth.js` unverändert aus; externe SDKs und Zugriffe
   sind ersetzt. Prüft insbesondere Rollenfarben, Profilwerte und den Start von
   Gliederungen, Clubverwaltung und Arbeitszeiten ohne das Admin-Modul.
+- `tests/member_bootstrap.browser.html?results=1&role=standard&width=390` zeigt
+  die Profil-Wettkämpfe mit Mehrkampf, Finale und Einzelkampf.
 - `tests/admin_accounts.browser.html`: Kontenverwaltung, verschiedene Bildschirmbreiten.
   `?many=1` ergänzt 123 Konten für Nachladen und die ausdrückliche vollständige Suche.
 - `tests/account_links.browser.html`: eigene Personenverknüpfung.

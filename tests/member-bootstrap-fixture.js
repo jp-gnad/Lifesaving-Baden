@@ -22,6 +22,25 @@
     window.sessionStorage.removeItem(`lifesaving-baden:user-doc:${uid}`);
   }
   records.set(`users/${uid}`, profile);
+  const profileReads = [];
+  if (launchOptions.has("results")) {
+    const athleteId = "A" + "a".repeat(32);
+    const latest = "W" + "a".repeat(32), earlier = "W" + "b".repeat(32);
+    profile.archiveAthleteId = athleteId;
+    records.set(`statsCompetitions/${earlier}`, { name: "Sprint-Cup", date: "2025-09-01", phaseCount: 1 });
+    records.set(`statsCompetitions/${latest}`, { name: "Herbstmeisterschaft", date: "2026-11-14", phaseCount: 2 });
+    records.set("statsDisciplines/D002", { name: "50m Retten", sortOrder: 2 });
+    const result = (id, data) => records.set(`statsResults/${id}`, { athleteId, ageGroup: "25", lsc: 987.654, ...data });
+    result("preliminary", { competitionId: latest, round: 1, classification: "3Kampf", place: 5, overallPoints: 2500,
+      disciplines: { D002: { place: 3, timeMs: 34860, points: 843, status: "OK" } } });
+    result("final", { competitionId: latest, round: 2, classification: "3Kampf", place: 2, overallPoints: 2750,
+      disciplines: { D002: { rankingStatus: "AK", timeMs: 34660, points: 0, status: "DQ", faultCode: "R17" } } });
+    result("single", { competitionId: earlier, round: 1, classification: "Einzelkampf", place: 1, overallPoints: 650,
+      disciplines: { D002: { place: 1, timeMs: 35000, points: 650, status: "OK" } } });
+    result("other", { athleteId: "A" + "b".repeat(32), competitionId: latest, round: 1, ageGroup: "Standard" });
+    window.fixtureProfileReads = profileReads;
+    window.fixtureUnlinkArchive = () => { delete records.get(`users/${uid}`).archiveAthleteId; };
+  }
   if (launchOptions.get("registrations") === "1") {
     records.set("users/new-account", { firstName: "Neu", lastName: "Baden", role: "standard", adminReviewPending: true });
     records.set("users/new-with-request", { firstName: "Neu", lastName: "Antrag", role: "standard", adminReviewPending: true,
@@ -53,6 +72,7 @@
   function doc(path) { return {
     path, id: path.split("/").pop(), collection: (name) => collection(`${path}/${name}`),
     get: async () => {
+      if (path.startsWith("stats")) profileReads.push({ path });
       if (path === `users/${uid}`) {
         await new Promise((resolve) => setTimeout(resolve, Number(launchOptions.get("delay")) || 0));
         if (launchOptions.get("fail") === "1") throw Object.assign(new Error("Lokaler Testfehler"), { code: "permission-denied" });
@@ -75,7 +95,10 @@
           : op === ">=" ? a >= b : op === ">" ? a > b : op === "<" ? a < b : op === "<=" ? a <= b : a === b;
       })).map(snapshot).sort(compare).filter((entry) => !cursor || compare(entry, cursor) > 0).slice(0, limit) });
     return { doc: (id = `new-${Date.now()}`) => doc(`${path}/${id}`),
-      get: async () => read(), onSnapshot: (options, receive) => listen(read, options, receive),
+      get: async () => {
+        if (path.startsWith("stats")) profileReads.push({ path, filters, limit });
+        return read();
+      }, onSnapshot: (options, receive) => listen(read, options, receive),
       where: (field, op, value) => collection(path, [...filters, [field, op, value]], limit, cursor, sort, direction),
       limit: (size) => collection(path, filters, size, cursor, sort, direction),
       orderBy: (field, order = "asc") => collection(path, filters, limit, cursor, field, order),

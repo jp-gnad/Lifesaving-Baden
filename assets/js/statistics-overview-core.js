@@ -38,6 +38,11 @@
     return round === 1 ? "Vorlauf" : "Zwischenlauf";
   }
 
+  function classificationKind(value) {
+    const kind = (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return kind === "einzelkampf" ? "single" : combinedClassifications.has(kind) ? "combined" : "overall";
+  }
+
   function resultSections(rows, phaseCount, compareDisciplines = (a, b) => german.compare(a, b)) {
     const phases = new Map();
     for (const row of rows) {
@@ -45,9 +50,9 @@
       if (!phases.has(round)) phases.set(round, { totals: new Map(), disciplines: new Map() });
       const phase = phases.get(round);
       const classification = row.classification ?? "";
-      const kind = classification.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const single = kind === "einzelkampf";
-      const combined = combinedClassifications.has(kind);
+      const kind = classificationKind(classification);
+      const single = kind === "single";
+      const combined = kind === "combined";
       const ids = Object.keys(row.disciplines ?? {});
       if (!single || !ids.length) {
         if (!phase.totals.has(classification)) phase.totals.set(classification, []);
@@ -125,7 +130,7 @@
     return parts.filter(Boolean).join(" · ") || "—";
   }
 
-  const api = Object.freeze({ groups, resultSections, organizationId, sortRows, name, timeText, birthYearText, placing, penalties });
+  const api = Object.freeze({ groups, phaseLabel, classificationKind, resultSections, organizationId, sortRows, name, timeText, birthYearText, placing, penalties });
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.LifesavingStatisticsOverviewCore = api;
 })(globalThis);

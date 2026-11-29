@@ -1,0 +1,59 @@
+.member-profile-results { max-width: 980px; margin-inline: auto; }
+.member-profile-results h2 { margin: 0 0 16px; }
+.profile-results-status { margin: 10px 0; color: var(--muted); }
+
+.profile-competition-table, .profile-discipline-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+}
+.profile-competition-table :is(th, td), .profile-discipline-table :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.profile-competition-table thead, .profile-discipline-table thead { background: var(--surface-muted); }
+.profile-competition-table :is(th, td):nth-child(n+3) { text-align: right; }
+.profile-competition-table td small { display: block; color: var(--muted); }
+.profile-header-compact { display: none; }
+.profile-competition-toggle {
+  display: grid;
+  grid-template-columns: .85rem minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin-block: -9px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.profile-competition-toggle::before { content: ""; width: .45rem; height: .45rem; border: solid var(--primary); border-width: 0 2px 2px 0; transform: rotate(-45deg); margin: .4em 0 0 .16rem; }
+.profile-competition-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.profile-competition-table .profile-competition-detail { padding: 12px; background: var(--bg); }
+.profile-competition-detail h3 { margin: 12px 0 6px; font-size: .95rem; }
+.profile-competition-detail h3:first-child { margin-top: 0; }
+.profile-discipline-scroll { max-width: 100%; overflow-x: auto; }
+.profile-discipline-table { min-width: 440px; }
+.member-profile-results .profile-discipline-table :is(th, td) { text-align: left; }
+.profile-discipline-table :is(th, td):nth-child(n+2):nth-child(-n+5) { white-space: nowrap; }
+.member-profile-results .profile-discipline-table :is(th, td):nth-child(4) { text-align: right; }
+
+@media (max-width: 560px) {
+  .profile-header-wide { display: none; }
+  .profile-header-compact { display: inline; }
+  .profile-competition-table { table-layout: fixed; font-size: .82rem; }
+  .profile-competition-table :is(th, td) { padding-inline: 5px; overflow-wrap: anywhere; }
+  .profile-competition-table thead th:first-child { width: 69px; }
+  .profile-competition-table thead th:nth-child(3) { width: 38px; }
+  .profile-competition-table thead th:nth-child(4) { width: 52px; }
+  .profile-competition-table thead th:nth-child(5) { width: 57px; }
+  .profile-competition-table .profile-competition-detail { padding: 8px; }
+}

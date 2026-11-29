@@ -174,6 +174,46 @@ test("statistics archive supports admin-only imports and bounded overviews witho
   }
 });
 
+test("archive profile reads are bounded, restricted to the linked athlete and revoked with the link", { skip: !enabled }, async () => {
+  await env.clearFirestore();
+  const athlete = `A${"a".repeat(32)}`, other = `A${"b".repeat(32)}`, competition = `W${"a".repeat(32)}`;
+  const ownResult = `R${"a".repeat(32)}`, otherResult = `R${"b".repeat(32)}`;
+  await seed({
+    "users/profile-athlete": { role: "standard", archiveAthleteId: athlete },
+    "users/deleting-athlete": { role: "standard", archiveAthleteId: other, accountDeletionStartedAt: sdk.Timestamp.now() },
+    [`statsAthleteAccountLinks/${athlete}`]: { uid: "profile-athlete" },
+    [`statsResults/${ownResult}`]: { athleteId: athlete, competitionId: competition },
+    [`statsResults/${otherResult}`]: { athleteId: other, competitionId: competition },
+    [`statsAthletes/${athlete}`]: { firstName: "Mia", lastName: "Muster" },
+    [`statsCompetitions/${competition}`]: { name: "Testwettkampf", date: "2026-11-12" },
+    "statsDisciplines/D001": { name: "100m Lifesaver" },
+  });
+  const db = dbFor("profile-athlete");
+  const query = (userDb, athleteId, cap = 50) => sdk.query(sdk.collection(userDb, "statsResults"),
+    sdk.where("athleteId", "==", athleteId), sdk.limit(cap));
+  const own = await assertSucceeds(sdk.getDocs(query(db, athlete)));
+  assert.deepEqual(own.docs.map(doc => doc.id), [ownResult]);
+  await assertSucceeds(sdk.getDoc(sdk.doc(db, `statsResults/${ownResult}`)));
+  await assertFails(sdk.getDoc(sdk.doc(db, `statsResults/${otherResult}`)));
+  await assertFails(sdk.getDocs(query(db, other)));
+  await assertFails(sdk.getDocs(query(db, athlete, 51)));
+  await assertFails(sdk.getDocs(sdk.query(sdk.collection(db, "statsResults"), sdk.limit(50))));
+  await assertFails(sdk.getDocs(sdk.query(sdk.collection(db, "statsResults"), sdk.where("athleteId", "==", athlete))));
+  await assertFails(sdk.getDoc(sdk.doc(db, `statsAthletes/${athlete}`)));
+  await assertFails(sdk.updateDoc(sdk.doc(db, `statsResults/${ownResult}`), { place: 1 }));
+  for (const [collection, id] of [["statsCompetitions", competition], ["statsDisciplines", "D001"]]) {
+    await assertSucceeds(sdk.getDoc(sdk.doc(db, collection, id)));
+    await assertFails(sdk.getDocs(sdk.query(sdk.collection(db, collection), sdk.limit(50))));
+  }
+  await assertFails(sdk.getDocs(query(dbFor(null), athlete)));
+  await assertFails(sdk.getDocs(query(dbFor("unlinked-athlete"), athlete)));
+  await assertFails(sdk.getDocs(query(dbFor("profile-athlete", { email_verified: false }), athlete)));
+  await assertFails(sdk.getDocs(query(dbFor("deleting-athlete"), other)));
+  await env.withSecurityRulesDisabled(async context => sdk.updateDoc(sdk.doc(context.firestore(), "users/profile-athlete"),
+    { archiveAthleteId: sdk.deleteField() }));
+  await assertFails(sdk.getDocs(query(db, athlete)));
+});
+
 test("archive aliases can be assigned down an equivalent hierarchy and preserve the old documents", { skip: !enabled }, async () => {
   const { saveAliases } = require("../assets/js/statistics-organization-audit.js");
   const prefix = "statsOrganizations/";

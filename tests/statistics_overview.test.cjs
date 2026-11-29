@@ -1,6 +1,31 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const core = require("../assets/js/statistics-overview-core.js");
+const profile = require("../assets/js/member-profile-results.js");
+
+test("profile lists one row per competition with the latest combined score and chronological phases", () => {
+  const result = (competitionId, round, classification, fields = {}) => ({
+    athleteId: "a", competitionId, round, classification, ageGroup: "13/14", ...fields,
+  });
+  const rows = [
+    result("both", 3, "Einzel-/Mehrkampf", { place: 1, overallPoints: 1200 }),
+    result("only-single", 1, "Einzelkampf", { place: 1, overallPoints: 500 }),
+    result("mixed", 2, "Einzelkampf", { place: 1 }),
+    result("both", 2, "Mehrkampf", { place: 3, overallPoints: 1100 }),
+    result("mixed", 1, "3Kampf", { place: 2, overallPoints: 900, ageGroup: "Junioren" }),
+  ];
+  const byId = new Map([
+    ["both", { name: "Meisterschaft", date: "2026-11-14", phaseCount: 3 }],
+    ["only-single", { name: "Sprint", date: "2026-10-10", phaseCount: 1 }],
+    ["mixed", { name: "Cup", date: "2026-09-09", phaseCount: 2 }],
+  ]);
+  const events = profile.groupCompetitions(rows, byId);
+  assert.deepEqual(events.map(event => event.name), ["Meisterschaft", "Sprint", "Cup"]);
+  assert.deepEqual(events.map(event => event.total?.overallPoints), [1200, undefined, 900]);
+  assert.deepEqual(events[0].results.map(row => core.phaseLabel(row.round, events[0].phaseCount)), ["Zwischenlauf", "Finale"]);
+  assert.equal(events[2].ageGroup, "Junioren");
+  assert.equal(core.phaseLabel(events[2].total.round, events[2].phaseCount), "Vorlauf");
+});
 
 test("overview groups age classes and genders and separates placements by phase and classification", () => {
   const row = (ageGroup, gender, round, classification, info) => ({ ageGroup, gender, round, classification, ...info });

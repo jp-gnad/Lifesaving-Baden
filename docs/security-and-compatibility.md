@@ -58,11 +58,18 @@ Die korrigierten Regeln müssen veröffentlicht werden; eine Datenmigration ist 
 Verifizierte Admins können in Admin-Konten einen Archivathleten auswählen.
 Konto und Reservierung in `statsAthleteAccountLinks` werden atomar verknüpft.
 Mitglieder können ihre eigene Archiv-Verknüpfung aufheben. Bei der Kontolöschung
-werden beide Arten von Reservierungen freigegeben. Das Archiv und seine Suche
-bleiben ausschließlich für Admins lesbar. Die bisherige Club-Personenzuordnung
+werden beide Arten von Reservierungen freigegeben. Die Athletensuche bleibt
+ausschließlich für Admins lesbar. Die bisherige Club-Personenzuordnung
 bleibt beim Verknüpfen und Aufheben einer Archiv-Verknüpfung erhalten.
 Vor der Freigabe der neuen Kontensuche müssen Regeln und der Suchindex für
 `statsAthletes` veröffentlicht sein.
+
+Im Profil können verifizierte Konten mit Archiv-Verknüpfung nur die Ergebnisse
+ihrer eigenen Athleten-ID lesen. Ergebnislisten verlangen höchstens 50 Dokumente
+und einen passenden Filter. Ein verknüpftes Konto kann einzelne Wettkampf- und
+Disziplinstammdaten anhand ihrer IDs abrufen. Die Listen der Stammdaten und die
+Athletendokumente bleiben auf den Adminbereich beschränkt. Eine begonnene
+Kontolöschung sperrt den Profilzugriff auf das Archiv.
 
 Eine letzte Clubverantwortung darf nur bei begonnener Kontolöschung entfallen.
 Der unveränderliche Kontomarker `accountDeletionStartedAt` entzieht die bisherigen

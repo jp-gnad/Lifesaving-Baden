@@ -30,6 +30,7 @@ const dependencies = {
   "assets/js/account-avatar.js": ["assets/js/account-avatar-cache.js"],
   "assets/js/landing.js": ["assets/js/auth-core.js"],
   "assets/js/admin-accounts.js": ["assets/js/collection-pages.js", "assets/js/account-notifications-core.js", "assets/js/admin-notifications.js", "assets/js/admin-account-pages.js"],
+  "assets/js/member-profile-results.js": ["assets/js/statistics-overview-core.js", "assets/js/person-link-store.js"],
   "assets/js/admin-notifications.js": ["assets/js/account-indicators.js", "assets/js/account-notifications-core.js"],
   "assets/js/clubs-notifications.js": ["assets/js/account-indicators.js"],
   "assets/js/clubs.js": ["assets/js/clubs-core.js", "assets/js/clubs-store.js", "assets/js/start-eligibility-core.js", "assets/js/collection-pages.js", "assets/js/club-profile-feed.js", "assets/js/club-roster-state.js"],
