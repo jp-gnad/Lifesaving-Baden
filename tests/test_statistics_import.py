@@ -61,12 +61,17 @@ class StatisticsImport(unittest.TestCase):
                 row[4:7] = ["Norderstedt", None, "SH"]
             second[6:8] = ["Schleswig-Holstein", "Deutschland"]
             first[13:18] = ["AK", "0:54,86", 0, "R17", "disq"]
+            first[9] = "669,81 P"
+            first[11] = "666,55\xa0P"
+            first[20] = "570,00 P"
+            first[22] = "50,00"
             first[98] = "n.a."
             first[10] = "=5+7"
             first[12] = "#DIV/0!"
             first.append("#N/A")
             second[8] = "ausg."
-            second[98] = 500
+            second[9] = "666,00"
+            second[98] = "500 P."
             sheet.append(first)
             sheet.append(second)
             other_club = line(name="Beispiel, Eva")
@@ -113,8 +118,13 @@ class StatisticsImport(unittest.TestCase):
             self.assertEqual(actual["starts"], starts)
             self.assertEqual({d["id"]: d["data"] for d in actual["records"]},
                              {d["id"]: d["data"] for d in expected})
-            result_row = next(doc["data"] for doc in actual["records"] if doc["collection"] == "statsResults")
-            self.assertEqual((result_row["overallPoints"], result_row["lsc"]), (1874.98, 461.33))
+            result_row, second_result, *_ = (doc["data"] for doc in actual["records"]
+                                              if doc["collection"] == "statsResults")
+            self.assertEqual((result_row["overallPoints"], result_row["lsc"]), (669.81, 666.55))
+            self.assertEqual(result_row["disciplines"]["D002"]["points"], 570)
+            self.assertEqual(result_row["disciplines"]["D002"]["penaltyPoints"], 50)
+            self.assertEqual(second_result["overallPoints"], 666)
+            self.assertEqual(second_result["disciplines"]["D018"]["points"], 500)
             organization = next(doc["data"] for doc in actual["records"] if doc["id"] == result_row["ogId"])
             self.assertIsNone(result_row["bzId"])
             self.assertEqual(organization["parentId"], result_row["lvId"])

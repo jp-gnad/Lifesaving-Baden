@@ -119,6 +119,10 @@ def integer(value):
     return int(n)
 
 
+def point_number(value):
+    return number(re.sub(r"([0-9])\s*P\.?$", r"\1", clean(value), flags=re.I))
+
+
 def event_date(value, epoch):
     if isinstance(value, datetime):
         return value.date()
@@ -183,8 +187,8 @@ def discipline(values):
     place, ranking_status = placement(raw_place)
     result = dict(place=place,
                   timeMs=elapsed_ms(duration) if duration is not None else None,
-                  points=number(points), faultCode=clean(values[3]) or None,
-                  penaltyPoints=number(penalty), status=status)
+                  points=point_number(points), faultCode=clean(values[3]) or None,
+                  penaltyPoints=point_number(penalty), status=status)
     if ranking_status:
         result["rankingStatus"] = ranking_status
     if status == "DNS" and result["points"] not in (None, 0):
@@ -195,7 +199,7 @@ def discipline(values):
 def hlw_discipline(value):
     if heading(value) == "na":
         return dict(points=None, status="DNS")
-    points = number(value)
+    points = point_number(value)
     if points not in (0, 200, 500):
         raise ValueError("HLW erwartet 0, 200 oder 500 Punkte oder n.a.")
     return dict(points=points, status="DQ" if points == 0 else "PASS")
@@ -275,7 +279,7 @@ def documents(values, fields, blocks, epoch):
                   ageGroup=clean(row["AK"]), startRight=clean(row["St. Recht"]),
                   round=phase, classification=clean(row["Wertung"]),
                   place=place, rankingStatus=ranking_status,
-                  overallPoints=number(row["3-Kampf"]),
-                  lsc=number(row["LSC"]), disciplines=entries)
+                  overallPoints=point_number(row["3-Kampf"]),
+                  lsc=point_number(row["LSC"]), disciplines=entries)
     docs.append(("statsResults", result_id, result))
     return docs

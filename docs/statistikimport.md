@@ -60,7 +60,7 @@ Die erste Kopfzeile benennt die 17 Disziplinen, die zweite die Datenspalten. Der
 |---|---|
 | Name, Gender, Age | Nachname und Vorname getrennt, Geschlecht (m oder w) und vierstelliger Geburtsjahrgang. Die explizite Nummer „(2)“ bleibt ein eigenes Identitätsmerkmal. |
 | AK, OG, BZ, LV, BV, St. Recht | Altersklasse als Text, vier historische Verbands-IDs und Startrecht pro Ergebnis. "Standard" ist ein regulärer Wert. `St. Recht` gibt an, für welche Ebene die Person gestartet ist. Bei `BV` kann im selben Ergebnis weiterhin die Heimat-OG stehen. |
-| PLACE, Mehrkampf Punkte (auch 3-Kampf) | Gesamtplatz und Mehrkampfpunkte. `AK` (außer Konkurrenz) oder `ausg.` (ausgeschlossen) in `PLACE` kennzeichnen die Gesamtwertung der Person in diesem Wettkampf. |
+| PLACE, Mehrkampf Punkte (auch 3-Kampf) | Gesamtplatz und Mehrkampfpunkte. Punktetexte wie `669,81 P` oder `666,00` werden als Zahlen eingelesen. `AK` (außer Konkurrenz) oder `ausg.` (ausgeschlossen) in `PLACE` kennzeichnen die Gesamtwertung der Person in diesem Wettkampf. |
 | LSC | Der vorhandene LSC wird als Zahl übernommen. |
 | HLW | Historische Disziplin `D018`. Der Import speichert 200 oder 500 Punkte als bestanden und 0 Punkte als disqualifiziert. `n.a.` steht für nicht angetreten. Bei einer leeren Zelle entfällt der Disziplineintrag. Enthaltene HLW-Punkte sind bereits Teil der Mehrkampfpunkte. |
 | Pl, Time, Points, C, St | Disziplinplatz, Millisekunden, bereits bereinigte Punkte, Fehlercode, numerische Strafpunkte und Status. `AK` oder `ausg.` in `Pl` gelten für diese Disziplin. „0:59,89“ ergibt 59.890 ms. „disq“ ergibt DQ, „n.a.“ ergibt DNS. Der Import zieht Strafen kein zweites Mal ab. Ein vollständig leerer Block erzeugt keinen Disziplineintrag. |

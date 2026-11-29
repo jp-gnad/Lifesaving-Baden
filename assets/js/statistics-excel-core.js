@@ -128,6 +128,10 @@
     return result;
   }
 
+  function pointNumber(value) {
+    return number(clean(value).replace(/(\d)\s*P\.?$/i, "$1"));
+  }
+
   function eventDate(value, date1904) {
     const text = clean(value);
     if (Number.isFinite(value?.excelDateSerial) || /^\d+(?:[.,]0+)?$/.test(text)) {
@@ -177,8 +181,8 @@
     const status = [...present][0] ?? "OK";
     const [pl, time, points, , penalty] = Array.from(cells, value => markers.has(heading(value)) ? null : value);
     const { place, rankingStatus } = placement(pl);
-    const data = { place, timeMs: clean(time) ? elapsedMs(time) : null, points: number(points),
-      faultCode: clean(cells[3]) || null, penaltyPoints: number(penalty), status };
+    const data = { place, timeMs: clean(time) ? elapsedMs(time) : null, points: pointNumber(points),
+      faultCode: clean(cells[3]) || null, penaltyPoints: pointNumber(penalty), status };
     if (rankingStatus) data.rankingStatus = rankingStatus;
     if (status === "DNS" && data.points !== null && data.points !== 0) {
       throw new Error("Nichtantritt mit Punkten ungleich 0.");
@@ -188,7 +192,7 @@
 
   function hlw(value) {
     if (heading(value) === "na") return { points: null, status: "DNS" };
-    const points = number(value);
+    const points = pointNumber(value);
     if (![0, 200, 500].includes(points)) throw new Error("HLW erwartet 0, 200 oder 500 Punkte oder n.a.");
     return { points, status: points === 0 ? "DQ" : "PASS" };
   }
@@ -270,7 +274,7 @@
     docs.push(["statsResults", resultId, { athleteId, competitionId, ...affiliations, gender,
       ageGroup: clean(value("AK")), startRight: clean(value("St. Recht")), round,
       classification: clean(value("Wertung")), ...placement(value("PLACE")),
-      overallPoints: number(value("3-Kampf")), lsc: number(value("LSC")), disciplines: entries }]);
+      overallPoints: pointNumber(value("3-Kampf")), lsc: pointNumber(value("LSC")), disciplines: entries }]);
     return docs;
   }
 
